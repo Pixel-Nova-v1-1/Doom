@@ -5,7 +5,9 @@ import type {
   DisasterIncident,
   DispatchOverview,
   EmergencyAlert,
+  EvacuationZone,
   EmergencyType,
+  GatheringPoint,
   PlannedRouteOption,
   PopulationOverlay,
   Registration,
@@ -96,6 +98,23 @@ export const havenApi = {
     }),
   resetScenario: () =>
     request<ScenarioActivateResponse>("/api/scenarios/reset", { method: "POST" }),
+
+  getZones: () => request<EvacuationZone[]>("/api/zones"),
+  getCheckinPoint: (pointId: string) =>
+    request<GatheringPoint>(`/api/checkin/${encodeURIComponent(pointId)}`),
+  checkin: (pointId: string) =>
+    request<GatheringPoint>(`/api/checkin/${encodeURIComponent(pointId)}`, { method: "POST" }),
+  submitFieldReport: (payload: {
+    report_type: string;
+    location: string;
+    crowd_size: number;
+    verified_sos: boolean;
+    details: string;
+  }) =>
+    request<{ message: string }>(`/api/field/report`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   getDispatchOverview: () => request<DispatchOverview>("/api/dispatch/overview"),
   submitRescueRequest: (payload: {

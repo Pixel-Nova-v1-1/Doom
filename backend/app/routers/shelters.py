@@ -15,6 +15,7 @@ from app.schemas import (
     ShelterUpdateRequest,
 )
 from app.security import (
+    can,
     client_ip,
     get_optional_operator,
     rate_limiter,
@@ -109,6 +110,12 @@ def update_shelter(
     db: Session = Depends(get_db),
     operator: dict = Depends(require_operator),
 ) -> ShelterOut:
+    role = str(operator["role"])
+    scope = str(operator.get("scope", "*"))
+    if not can(role, "update_shelter", scope):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Role cannot update this shelter.")
+    if role == "shelter_manager" and scope != "*" and scope != shelter_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Shelter manager is scoped to another shelter.")
     shelter = update_shelter_atomic(
         db,
         shelter_id=shelter_id,

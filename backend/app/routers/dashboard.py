@@ -21,7 +21,7 @@ from app.models import (
     SystemActivity,
 )
 from app.schemas import ActivityOut, AlertOut, DashboardSummaryOut, DistrictCapacityItem
-from app.security import require_operator
+from app.security import can, require_operator
 from app.services.scenarios import get_active_scenario
 from app.services.serializers import (
     serialize_activity,
@@ -160,6 +160,8 @@ def acknowledge_alert(
     db: Session = Depends(get_db),
     operator: dict = Depends(require_operator),
 ) -> AlertOut:
+    if not can(str(operator["role"]), "acknowledge_alert", "*"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Role cannot acknowledge alerts.")
     alert = db.get(EmergencyAlert, alert_id)
     if alert is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found.")

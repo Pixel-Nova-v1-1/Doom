@@ -14,7 +14,7 @@ from app.security import (
     create_session_token,
     get_optional_operator,
     rate_limiter,
-    verify_operator_credentials,
+    verify_role_credentials,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -37,12 +37,17 @@ def get_session(request: Request) -> AuthSessionOut:
 @router.post("/login", response_model=AuthSessionOut)
 def login(payload: LoginRequest, request: Request, response: Response) -> AuthSessionOut:
     rate_limiter.check(f"login:{client_ip(request)}", limit=10, window_seconds=60)
-    if not verify_operator_credentials(payload.username, payload.password):
+    account = verify_role_credentials(payload.username, payload.password)
+    if account is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid operator credentials.",
+            detail="Invalid demo account credentials.",
         )
-    token, expires_at = create_session_token(payload.username, role="operator")
+    token, expires_at = create_session_token(
+        payload.username,
+        role=account["role"],
+        scope=account["scope"],
+    )
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
@@ -55,7 +60,7 @@ def login(payload: LoginRequest, request: Request, response: Response) -> AuthSe
     return AuthSessionOut(
         authenticated=True,
         username=payload.username,
-        role="operator",
+        role=account["role"],
         expires_at=expires_at.isoformat(),
     )
 

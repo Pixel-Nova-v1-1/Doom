@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     DisplacedRegistration,
     EvacuationZone,
+    GatheringPoint,
     PopulationOverlay,
     SafeZone,
     Shelter,
@@ -225,3 +226,12 @@ def seed_database(db: Session) -> None:
     if db.get(SimState, "SIMULATION") is None:
         db.add(SimState(id="SIMULATION", tick=0, threat_level=1, auto_tick=0))
         db.commit()
+    gathering_points = [
+        ("GP-01", "Seattle Center Assembly Point", 47.6215, -122.3509, 480),
+        ("GP-02", "Bellevue Civic Gathering Point", 47.6152, -122.1932, 650),
+        ("GP-03", "West Seattle Ferry Staging", 47.5815, -122.3895, 420),
+    ]
+    for point_id, name, lat, lon, capacity in gathering_points:
+        if db.get(GatheringPoint, point_id) is None:
+            db.add(GatheringPoint(id=point_id, name=name, latitude=lat, longitude=lon, check_ins=0, capacity=capacity))
+    db.commit()

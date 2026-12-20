@@ -94,6 +94,15 @@ class Settings:
     operator_user: str
     operator_pw_salt: bytes = field(repr=False)
     operator_pw_hash: bytes = field(repr=False)
+    shelter_user: str
+    shelter_pw_salt: bytes = field(repr=False)
+    shelter_pw_hash: bytes = field(repr=False)
+    field_user: str
+    field_pw_salt: bytes = field(repr=False)
+    field_pw_hash: bytes = field(repr=False)
+    citizen_user: str
+    citizen_pw_salt: bytes = field(repr=False)
+    citizen_pw_hash: bytes = field(repr=False)
     ephemeral_demo_notice: bool
     osrm_base_url: str
     osrm_timeout_seconds: float
@@ -164,6 +173,41 @@ def load_settings() -> Settings:
     salt = secrets.token_bytes(16)
     pw_hash = hash_password(operator_password, salt)
 
+    shelter_user = (os.getenv("HAVEN_SHELTER_USER") or "shelter_mgr").strip()
+    shelter_password = os.getenv("HAVEN_SHELTER_PASSWORD") or ""
+    field_user = (os.getenv("HAVEN_FIELD_USER") or "field_team").strip()
+    field_password = os.getenv("HAVEN_FIELD_PASSWORD") or ""
+    citizen_user = "citizen"
+    citizen_password = os.getenv("HAVEN_CITIZEN_PASSWORD") or ""
+
+    if env in {"development", "test"}:
+        shelter_password = shelter_password or (operator_password if env == "test" else secrets.token_urlsafe(12))
+        field_password = field_password or (operator_password if env == "test" else secrets.token_urlsafe(12))
+        citizen_password = citizen_password or (operator_password if env == "test" else secrets.token_urlsafe(12))
+        if env == "development":
+            print(
+                "[HAVEN DEV] Demo role passcodes "
+                f"({shelter_user}=shelter manager, {field_user}=field team, "
+                f"{citizen_user}=citizen)",
+                file=sys.stderr,
+                flush=True,
+            )
+    else:
+        for name, value in (
+            ("HAVEN_SHELTER_PASSWORD", shelter_password),
+            ("HAVEN_FIELD_PASSWORD", field_password),
+            ("HAVEN_CITIZEN_PASSWORD", citizen_password),
+        ):
+            if len(value) < 12:
+                raise RuntimeError(f"{name} must be at least 12 characters in production")
+
+    shelter_salt = secrets.token_bytes(16)
+    shelter_pw_hash = hash_password(shelter_password, shelter_salt)
+    field_salt = secrets.token_bytes(16)
+    field_pw_hash = hash_password(field_password, field_salt)
+    citizen_salt = secrets.token_bytes(16)
+    citizen_pw_hash = hash_password(citizen_password, citizen_salt)
+
     osrm_base_url = _validate_osrm_url(os.getenv("HAVEN_OSRM_BASE_URL"))
     osrm_timeout = _parse_float(
         os.getenv("HAVEN_OSRM_TIMEOUT_SECONDS"),
@@ -191,6 +235,15 @@ def load_settings() -> Settings:
         operator_user=operator_user,
         operator_pw_salt=salt,
         operator_pw_hash=pw_hash,
+        shelter_user=shelter_user,
+        shelter_pw_salt=shelter_salt,
+        shelter_pw_hash=shelter_pw_hash,
+        field_user=field_user,
+        field_pw_salt=field_salt,
+        field_pw_hash=field_pw_hash,
+        citizen_user=citizen_user,
+        citizen_pw_salt=citizen_salt,
+        citizen_pw_hash=citizen_pw_hash,
         ephemeral_demo_notice=ephemeral_demo_notice,
         osrm_base_url=osrm_base_url,
         osrm_timeout_seconds=osrm_timeout,

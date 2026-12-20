@@ -92,6 +92,17 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 - If `HAVEN_OPERATOR_PASSWORD` is left blank in development, HAVEN prints a generated one-time passcode to backend stderr.
 - Production and deployment environments must set a strong password explicitly. Never put a real production operator password in frontend code or repository files.
 
+### Phase 4 demo role accounts
+
+| Role | Username | Password source |
+| --- | --- | --- |
+| Commander | `HAVEN_OPERATOR_USER` (default `commander`) | `HAVEN_OPERATOR_PASSWORD` |
+| Shelter Manager | `HAVEN_SHELTER_USER` (default `shelter_mgr`) | `HAVEN_SHELTER_PASSWORD` |
+| Field Team | `HAVEN_FIELD_USER` (default `field_team`) | `HAVEN_FIELD_PASSWORD` |
+| Citizen | `citizen` | `HAVEN_CITIZEN_PASSWORD` |
+
+In development, blank role passwords generate separate random passcodes and are printed to backend stderr. Use the login modal's role switcher for demos.
+
 ### 2. Frontend (React + Vite 8 + MapLibre GL JS v6)
 
 ```bash

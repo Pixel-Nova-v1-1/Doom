@@ -695,3 +695,49 @@ def test_shelter_full_trigger_supersedes_and_replans(client: TestClient):
     old_plan = next((plan for plan in plans if plan["id"] == old_plan_id), None)
     assert old_plan is not None
     assert old_plan["status"] == "SUPERSEDED"
+
+
+def test_role_switcher_permissions_and_scopes(client: TestClient):
+    shelter_login = client.post(
+        "/api/auth/login",
+        json={"username": "shelter_mgr", "password": "Str0ng!TestPassphrase#99"},
+    )
+    assert shelter_login.status_code == 200
+    assert shelter_login.json()["role"] == "shelter_manager"
+
+    allowed = client.patch("/api/shelters/SHL-001", json={"notes": "Demo scoped update"})
+    assert allowed.status_code == 200
+
+    denied = client.patch("/api/shelters/SHL-002", json={"notes": "Out of scope"})
+    assert denied.status_code == 403
+
+    field_login = client.post(
+        "/api/auth/logout",
+    )
+    assert field_login.status_code == 200
+    field_login = client.post(
+        "/api/auth/login",
+        json={"username": "field_team", "password": "Str0ng!TestPassphrase#99"},
+    )
+    assert field_login.status_code == 200
+    assert field_login.json()["role"] == "field_team"
+    report = client.post(
+        "/api/field/report",
+        json={
+            "report_type": "BLOCKED_ROAD",
+            "location": "I-5 / 45th",
+            "crowd_size": 40,
+            "verified_sos": True,
+            "details": "Simulated blocked route.",
+        },
+    )
+    assert report.status_code == 200
+
+
+def test_public_checkin_and_gathering_point(client: TestClient):
+    point = client.get("/api/checkin/GP-01")
+    assert point.status_code == 200
+    before = point.json()["check_ins"]
+    checked = client.post("/api/checkin/GP-01")
+    assert checked.status_code == 200
+    assert checked.json()["check_ins"] == before + 1

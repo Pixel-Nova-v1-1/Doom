@@ -348,3 +348,27 @@ export interface AssistantResponse {
   referenced_incidents: Array<{ id: string; code: string; title: string; severity: string }>;
   suggested_prompts: string[];
 }
+
+export interface EvacuationZone {
+  id: string;
+  name: string;
+  district: string;
+  polygon: { type: "Polygon"; coordinates: number[][][] };
+  latitude: number;
+  longitude: number;
+  population: number;
+  vulnerable_count: number;
+  status: string;
+  comms_reachable: boolean;
+  is_simulated: boolean;
+}
+
+export interface GatheringPoint {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  check_ins: number;
+  capacity: number;
+  is_simulated: boolean;
+}

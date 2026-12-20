@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from app.schemas import (
     RegistrationUpdateRequest,
 )
 from app.security import (
+    can,
     client_ip,
     get_optional_operator,
     rate_limiter,
@@ -88,6 +89,14 @@ def update_registration(
     db: Session = Depends(get_db),
     operator: dict = Depends(require_operator),
 ) -> RegistrationOut:
+    role = str(operator["role"])
+    scope = str(operator.get("scope", "*"))
+    existing = db.get(DisplacedRegistration, registration_id)
+    target_id = payload.shelter_id or (existing.shelter_id if existing else None)
+    if not can(role, "update_registration", scope):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Role cannot update registrations.")
+    if role == "shelter_manager" and scope != "*" and target_id != scope:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Registration belongs to another shelter.")
     reg, shelter = update_registration_atomic(
         db,
         registration_id=registration_id,

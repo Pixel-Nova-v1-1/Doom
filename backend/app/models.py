@@ -173,6 +173,18 @@ class PopulationOverlay(Base):
     is_simulated: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+class GatheringPoint(Base):
+    __tablename__ = "gathering_points"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    check_ins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=500)
+    is_simulated: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
 class EvacuationZone(Base):
     """Simulated population zone used by the whole-city evacuation planner."""
 

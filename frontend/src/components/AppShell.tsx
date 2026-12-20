@@ -10,6 +10,8 @@ import {
   LayoutDashboard,
   Lock,
   Menu,
+  MapPinned,
+  Radio,
   RotateCcw,
   ShieldCheck,
   Siren,
@@ -41,6 +43,10 @@ const NAV_ITEMS = [
   { to: "/dispatch", label: "Smart 911 Dispatch", icon: Siren },
   { to: "/shelters", label: "Shelter Network", icon: Building2 },
   { to: "/populations", label: "Displaced Registry", icon: Users },
+  { to: "/shelter", label: "Shelter Manager", icon: Building2 },
+  { to: "/field", label: "Field Team", icon: Radio },
+  { to: "/zone/EVZ-01", label: "Public Zone Card", icon: MapPinned },
+  { to: "/checkin/GP-01", label: "Check-In", icon: Users },
   { to: "/assistant", label: "Advisory Console", icon: Terminal },
 ];
 

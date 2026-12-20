@@ -115,6 +115,15 @@ Plans use `PENDING` displaced registrations for reservation. Unchecked PENDING r
 | `POST` | `/api/sim/reset` | Public | Resets simulation tick and threat state. |
 | `GET` | `/api/sim/stream` or `/api/stream` | Public | Server-sent state snapshots every three seconds. |
 
+## Roles and Gathering Check-In
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | Public | Authenticates commander, shelter manager, field team, or citizen demo role. |
+| `GET` | `/api/checkin/{point_id}` | Public | Returns simulated gathering-point headcount. |
+| `POST` | `/api/checkin/{point_id}` | Public (rate limited) | Increments the simulated gathering-point headcount. |
+| `POST` | `/api/field/report` | Field Team / Commander | Logs blocked-road, crowd, or verified-SOS information to the activity ledger. |
+
 ## Advisory Console (Assistant)
 
 | Method | Path | Auth | Description |

@@ -27,10 +27,61 @@ def verify_operator_credentials(username: str, password: str) -> bool:
     return user_ok and pw_ok
 
 
-def create_session_token(username: str, role: str = "operator") -> tuple[str, datetime]:
+def verify_role_credentials(username: str, password: str) -> dict[str, str] | None:
+    """Verify one of the four demo roles and return role plus optional shelter scope."""
+    accounts = (
+        (
+            settings.operator_user,
+            "commander",
+            settings.operator_pw_salt,
+            settings.operator_pw_hash,
+            "*",
+        ),
+        (
+            settings.shelter_user,
+            "shelter_manager",
+            settings.shelter_pw_salt,
+            settings.shelter_pw_hash,
+            "SHL-001",
+        ),
+        (
+            settings.field_user,
+            "field_team",
+            settings.field_pw_salt,
+            settings.field_pw_hash,
+            "*",
+        ),
+        (
+            settings.citizen_user,
+            "citizen",
+            settings.citizen_pw_salt,
+            settings.citizen_pw_hash,
+            "*",
+        ),
+    )
+    for expected_user, role, salt, expected_hash, scope in accounts:
+        if hmac.compare_digest(username.encode("utf-8"), expected_user.encode("utf-8")):
+            candidate = hash_password(password, salt)
+            if hmac.compare_digest(candidate, expected_hash):
+                return {"role": role, "scope": scope}
+    return None
+
+
+def can(role: str | None, action: str, scope: str | None = None) -> bool:
+    """Small permission table for the HAVEN hackathon demo."""
+    if role == "commander":
+        return True
+    if role == "shelter_manager":
+        return action in {"update_shelter", "update_registration", "view_shelter", "check_in"} and bool(scope)
+    if role == "field_team":
+        return action in {"field_report", "verify_sos", "view_shelter"}
+    return action in {"view_public", "check_in"}
+
+
+def create_session_token(username: str, role: str = "commander", scope: str = "*") -> tuple[str, datetime]:
     """Issue a compact HMAC-SHA256 signed token containing username, role, and expiry."""
     exp = int(time.time()) + settings.session_ttl_seconds
-    payload = {"sub": username, "role": role, "exp": exp}
+    payload = {"sub": username, "role": role, "scope": scope, "exp": exp}
     payload_bytes = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(payload_bytes).rstrip(b"=")
     sig = hmac.new(settings.session_secret, payload_b64, hashlib.sha256).digest()
@@ -63,8 +114,15 @@ def verify_session_token(token: str) -> dict[str, Any] | None:
         return None
     sub = data.get("sub")
     role = data.get("role")
-    if not isinstance(sub, str) or role != "operator":
+    if not isinstance(sub, str) or role not in {
+        "commander",
+        "shelter_manager",
+        "field_team",
+        "citizen",
+    }:
         return None
+    scope = data.get("scope")
+    data["scope"] = scope if isinstance(scope, str) else "*"
     return data
 
 
@@ -95,6 +153,23 @@ def require_operator(request: Request) -> dict[str, Any]:
             detail="Operator authentication required for this action.",
         )
     return session
+
+
+def require_role(role_actions: dict[str, set[str]], action: str):
+    """FastAPI dependency that checks role and action permissions."""
+
+    def dependency(request: Request) -> dict[str, Any]:
+        session = require_operator(request)
+        role = str(session["role"])
+        allowed_actions = role_actions.get(role, set())
+        if action not in allowed_actions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{role}' cannot perform '{action}'.",
+            )
+        return session
+
+    return dependency
 
 
 def neutralize_display_text(value: str) -> str:

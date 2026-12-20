@@ -18,8 +18,10 @@ from app.database import SessionLocal, init_db
 from app.routers import (
     assistant,
     auth,
+    checkin,
     dashboard,
     dispatch,
+    field,
     intelligence,
     plans,
     registrations,
@@ -141,6 +143,8 @@ app.include_router(zones.router)
 app.include_router(plans.router)
 app.include_router(simulation.router)
 app.include_router(simulation.stream_router)
+app.include_router(checkin.router)
+app.include_router(field.router)
 
 # Serve the production React build from the same origin in packaged deployments.
 # API routes above this block remain authoritative; missing frontend paths fall back to index.html.

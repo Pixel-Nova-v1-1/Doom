@@ -267,7 +267,13 @@ The simulation clock stores tick, threat level, and auto-tick state in SQLite. A
 
 When re-planning triggers, not-yet-departed waves are cancelled and their seats released. Existing plans are marked `SUPERSEDED`, replacement plans are proposed, and the reason is appended to the activity ledger. `/api/stream` and `/api/sim/stream` provide Server-Sent Events snapshots for live UI polling or stream consumers.
 
-### 6.8 Advisory console
+### 6.8 Role and field workflows
+
+HAVEN supports four demo roles: commander, shelter manager, field team, and citizen. The login modal provides a role switcher and signed HMAC session cookies carry the role and optional shelter scope. Shelter managers may update only their configured shelter; commanders retain all mutation permissions; field teams may submit field reports; citizens can read public zone and check-in information.
+
+The shelter manager, field team, public zone, and check-in pages use the existing single-origin frontend. Gathering-point check-ins are explicitly simulated and update a persisted point headcount.
+
+### 6.9 Advisory console
 
 The assistant accepts a free-text query and searches for known topics, live shelters, incidents, and alerts. It labels every response:
 

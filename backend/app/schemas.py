@@ -379,6 +379,16 @@ class SimAutoRequest(StrictBase):
     enabled: bool
 
 
+class GatheringPointOut(BaseModel):
+    id: str
+    name: str
+    latitude: float
+    longitude: float
+    check_ins: int
+    capacity: int
+    is_simulated: bool
+
+
 # ---- Smart 911 & Rescue Dispatch ----
 
 class RescueUnitOut(BaseModel):

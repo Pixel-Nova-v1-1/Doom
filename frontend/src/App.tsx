@@ -11,6 +11,10 @@ import { DispatchPage } from "./pages/DispatchPage";
 import { EvacuationPlannerPage } from "./pages/EvacuationPlannerPage";
 import { PopulationsPage } from "./pages/PopulationsPage";
 import { SheltersPage } from "./pages/SheltersPage";
+import { ShelterManagerPage } from "./pages/ShelterManagerPage";
+import { FieldTeamPage } from "./pages/FieldTeamPage";
+import { ZonePublicPage } from "./pages/ZonePublicPage";
+import { CheckInPage } from "./pages/CheckInPage";
 import type {
   AuthSession,
   DashboardSummary,
@@ -239,6 +243,10 @@ export function App() {
                 />
               }
             />
+            <Route path="/shelter" element={<ShelterManagerPage />} />
+            <Route path="/field" element={<FieldTeamPage />} />
+            <Route path="/zone/:id" element={<ZonePublicPage />} />
+            <Route path="/checkin/:pointId" element={<CheckInPage />} />
             <Route path="/assistant" element={<AssistantPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

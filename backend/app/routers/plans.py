@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import EvacuationPlan
 from app.schemas import EvacuationPlanOut
-from app.security import require_operator
+from app.security import can, require_operator
 from app.services.planning import expire_pending_reservations, issue_zone_plan, propose_zone_plan
 from app.services.serializers import serialize_evacuation_plan
 
@@ -35,5 +35,7 @@ def issue_plan(
     db: Session = Depends(get_db),
     operator: dict = Depends(require_operator),
 ) -> EvacuationPlanOut:
+    if not can(str(operator["role"]), "issue_plan", "*"):
+        raise HTTPException(status_code=403, detail="Only commanders can issue evacuation plans.")
     plan = issue_zone_plan(db, plan_id, actor=str(operator["sub"]))
     return serialize_evacuation_plan(db, plan)

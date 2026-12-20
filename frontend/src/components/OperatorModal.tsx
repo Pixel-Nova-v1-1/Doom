@@ -13,6 +13,7 @@ interface OperatorModalProps {
 
 export function OperatorModal({ open, session, onClose, onSessionChange }: OperatorModalProps) {
   const [username, setUsername] = useState("commander");
+  const [roleChoice, setRoleChoice] = useState("commander");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +134,24 @@ export function OperatorModal({ open, session, onClose, onSessionChange }: Opera
                       Use <code className="mono">HAVEN_OPERATOR_PASSWORD</code> from{" "}
                       <code className="mono">backend/.env</code>, or the ephemeral random passcode
                       printed to the backend console in development mode.
+                    </div>
+                    <div className="field-group">
+                      <label htmlFor="op-role" className="field-label">Demo role</label>
+                      <select
+                        id="op-role"
+                        className="field-input"
+                        value={roleChoice}
+                        onChange={(e) => {
+                          const role = e.target.value;
+                          setRoleChoice(role);
+                          setUsername(role === "shelter_manager" ? "shelter_mgr" : role === "field_team" ? "field_team" : role === "citizen" ? "citizen" : "commander");
+                        }}
+                      >
+                        <option value="commander">Commander</option>
+                        <option value="shelter_manager">Shelter Manager · SHL-001</option>
+                        <option value="field_team">Field Team</option>
+                        <option value="citizen">Citizen</option>
+                      </select>
                     </div>
                   </div>
                   <div className="field-group">
