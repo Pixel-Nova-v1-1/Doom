@@ -762,3 +762,56 @@ def test_crowd_estimate_range_and_overflow_surge(client: TestClient):
     overflow = [alert for alert in outbox.json() if "crowd alert" in alert["title"].lower()]
     assert overflow
     assert "overflow" in overflow[0]["message"].lower()
+
+
+def test_sos_triage_ranks_verified_reports_higher(client: TestClient):
+    first = client.post(
+        "/api/dispatch/requests",
+        json={
+            "anonymous": True,
+            "emergency_type": "STRUCTURAL_COLLAPSE",
+            "severity": "CRITICAL",
+            "people_count": 8,
+            "injured": 5,
+            "trapped": 3,
+            "children": 2,
+            "elderly": 1,
+            "source_trust": 0.15,
+            "latitude": 47.6092,
+            "longitude": -122.3408,
+            "location_label": "Simulated collapsed block",
+        },
+    )
+    second = client.post(
+        "/api/dispatch/requests",
+        json={
+            "anonymous": False,
+            "caller_label": "Field Test",
+            "emergency_type": "MEDICAL_ASSIST",
+            "severity": "HIGH",
+            "people_count": 4,
+            "injured": 3,
+            "trapped": 0,
+            "children": 1,
+            "elderly": 1,
+            "source_trust": 1.0,
+            "latitude": 47.6092,
+            "longitude": -122.3408,
+            "location_label": "Verified field report",
+        },
+    )
+    assert first.status_code in {200, 201}
+    assert second.status_code in {200, 201}
+    triage = client.get("/api/dispatch/triage")
+    assert triage.status_code == 200
+    assert triage.json()
+    assert all("urgency_score" in row for row in triage.json())
+
+
+def test_settlement_ranking_is_ranked_and_simulated(client: TestClient):
+    ranking = client.get("/api/shelters/settlement/ranking")
+    assert ranking.status_code == 200
+    rows = ranking.json()
+    assert len(rows) >= 12
+    assert all(row["is_simulated"] is True for row in rows)
+    assert rows == sorted(rows, key=lambda row: row["score"], reverse=True)

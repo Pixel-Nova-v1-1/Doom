@@ -375,3 +375,35 @@ export interface GatheringPoint {
   crowd_estimate: { value: number; low: number; high: number };
   is_simulated: boolean;
 }
+
+export interface TriageIncident {
+  id: string;
+  public_ref: string;
+  merged_count: number;
+  people_count: number;
+  urgency_score: number;
+  source_trust: number;
+  injured: number;
+  trapped: number;
+  children: number;
+  elderly: number;
+  latitude: number;
+  longitude: number;
+  is_simulated: boolean;
+}
+
+export interface SettlementRanking {
+  shelter_id: string;
+  name: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  score: number;
+  water: number;
+  food_access: number;
+  energy: number;
+  hazard_distance_km: number;
+  expansion_room: number;
+  connectivity: number;
+  is_simulated: boolean;
+}

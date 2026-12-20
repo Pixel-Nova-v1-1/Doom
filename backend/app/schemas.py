@@ -437,6 +437,11 @@ class RescueRequestCreate(StrictBase):
     longitude: float
     location_label: str = Field(min_length=2, max_length=160)
     notes: str = Field(default="", max_length=400)
+    injured: int = Field(default=0, ge=0, le=200)
+    trapped: int = Field(default=0, ge=0, le=200)
+    children: int = Field(default=0, ge=0, le=200)
+    elderly: int = Field(default=0, ge=0, le=200)
+    source_trust: float = Field(default=0.25, ge=0.0, le=1.0)
 
     @field_validator("latitude")
     @classmethod
@@ -471,6 +476,13 @@ class RescueRequestOut(BaseModel):
     notes: str
     scenario_key: str
     is_simulated: bool
+    injured: int
+    trapped: int
+    children: int
+    elderly: int
+    source_trust: float
+    urgency_score: float
+    merged_count: int
     allocations: list[DispatchAllocationOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

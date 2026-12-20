@@ -21,6 +21,7 @@ from app.services.dispatch import (
     allocate_resources_atomic,
     complete_request_and_release_atomic,
     create_rescue_request,
+    merge_nearby_requests,
 )
 from app.services.scenarios import get_active_scenario
 from app.services.serializers import (
@@ -35,6 +36,77 @@ DISPATCH_DISCLAIMER = (
     "SIMULATED SMART 911 PROTOTYPE — NOT connected to real 911 operators or emergency services. "
     "All resource units, personnel, and emergency calls are demonstration records."
 )
+
+
+@router.get("/triage")
+def get_triage(db: Session = Depends(get_db)) -> list[dict]:
+    requests = list(
+        db.scalars(
+            select(RescueRequest)
+            .where(RescueRequest.status.in_(["PENDING", "SHORTAGE", "DISPATCHED"]))
+            .order_by(RescueRequest.urgency_score.desc())
+        )
+    )
+    return [
+        {
+            "id": req.id,
+            "public_ref": req.public_ref,
+            "merged_count": req.merged_count,
+            "people_count": req.people_count,
+            "urgency_score": req.urgency_score,
+            "source_trust": req.source_trust,
+            "injured": req.injured,
+            "trapped": req.trapped,
+            "children": req.children,
+            "elderly": req.elderly,
+            "latitude": req.latitude,
+            "longitude": req.longitude,
+            "is_simulated": True,
+        }
+        for req in requests
+    ]
+
+
+@router.post("/spam-burst")
+def spam_burst(request: Request, db: Session = Depends(get_db)) -> dict:
+    rate_limiter.check(f"dispatch_burst:{client_ip(request)}", limit=3, window_seconds=60)
+    created = 0
+    hubs = (
+        (47.6092, -122.3408),
+        (47.6245, -122.3182),
+        (47.5415, -122.3208),
+    )
+    for i in range(1000):
+        lat, lon = hubs[i % len(hubs)]
+        lat += ((i % 7) - 3) * 0.0002
+        lon += ((i // 7) % 7 - 3) * 0.0002
+        req = create_rescue_request(
+            db,
+            caller_label=None,
+            anonymous=True,
+            emergency_type=("WATER_RESCUE", "MEDICAL_ASSIST", "STRANDED_GROUP")[i % 3],
+            severity=("MODERATE", "HIGH", "CRITICAL")[i % 5 % 3],
+            people_count=(i % 8) + 1,
+            latitude=lat,
+            longitude=lon,
+            location_label=f"Simulated burst source {i}",
+            notes="Spam-burst demo record.",
+            actor="SPAM-BURST-DEMO",
+            injured=i % 4,
+            trapped=i % 3,
+            children=i % 5,
+            elderly=i % 4,
+            source_trust=0.15 + (i % 4) * 0.15,
+        )
+        merge_nearby_requests(db, req)
+        created += 1
+    ranked = get_triage(db)
+    return {
+        "created": created,
+        "collapsed_incidents": len(ranked),
+        "ranked_incidents": ranked[:10],
+        "disclaimer": "SIMULATED SPAM-BURST DEMO — no real emergency reports.",
+    }
 
 
 @router.get("/overview", response_model=DispatchOverviewOut)
@@ -88,8 +160,14 @@ def submit_rescue_request(
         location_label=payload.location_label,
         notes=payload.notes,
         actor=actor,
+        injured=payload.injured,
+        trapped=payload.trapped,
+        children=payload.children,
+        elderly=payload.elderly,
+        source_trust=payload.source_trust,
     )
-    return serialize_rescue_request(req, [])
+    merged = merge_nearby_requests(db, req)
+    return serialize_rescue_request(merged, [])
 
 
 @router.post("/requests/{request_id}/allocate", response_model=RescueRequestOut)

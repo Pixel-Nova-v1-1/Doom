@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Lock, Navigation, Search, ShieldCheck, X } from "lucide-react";
 import { ApiError, havenApi } from "../api/client";
 import { CapacityBar, StatusBadge } from "../components/StatusBadge";
 import type { AuthSession, Shelter, ShelterStatus } from "../types/haven";
+import type { SettlementRanking } from "../types/haven";
 
 interface SheltersPageProps {
   shelters: Shelter[];
@@ -23,6 +24,11 @@ export function SheltersPage({
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("ALL");
   const [selected, setSelected] = useState<Shelter | null>(null);
+  const [settlement, setSettlement] = useState<SettlementRanking[]>([]);
+
+  useEffect(() => {
+    void havenApi.getSettlementRanking().then(setSettlement).catch(() => setSettlement([]));
+  }, []);
 
   const [regName, setRegName] = useState("");
   const [regAnon, setRegAnon] = useState(true);
@@ -155,6 +161,24 @@ export function SheltersPage({
           </p>
         </div>
       </div>
+
+      {settlement.length > 0 && (
+        <div className="surface" style={{ marginBottom: "12px" }}>
+          <div className="surface-header">
+            <h2 className="surface-title">Where to Rebuild — Simulated Settlement Ranking</h2>
+          </div>
+          <div className="surface-body" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "8px" }}>
+            {settlement.slice(0, 6).map((item) => (
+              <div className="data-card" key={item.shelter_id}>
+                <strong>{item.name}</strong>
+                <div className="mono">Score {item.score}/100</div>
+                <div>Hazard distance {item.hazard_distance_km} km</div>
+                <div>Expansion {Math.round(item.expansion_room * 100)}%</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Inline reconciled summary strip */}
       <div className="summary-strip" aria-label="Filtered shelter totals">

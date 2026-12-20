@@ -422,6 +422,13 @@ class RescueRequest(Base):
     notes: Mapped[str] = mapped_column(String(400), nullable=False, default="")
     scenario_key: Mapped[str] = mapped_column(String(24), nullable=False, default="INFRASTRUCTURE")
     is_simulated: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    injured: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    trapped: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    children: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    elderly: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    source_trust: Mapped[float] = mapped_column(Float, nullable=False, default=0.25)
+    urgency_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    merged_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

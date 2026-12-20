@@ -127,6 +127,15 @@ Plans use `PENDING` displaced registrations for reservation. Unchecked PENDING r
 | `POST` | `/api/field/report` | Field Team / Commander | Logs blocked-road, crowd, or verified-SOS information to the activity ledger. |
 | `GET` | `/api/alerts/outbox` | Public | Lists unacknowledged alert-outbox entries, including crowd overflow suggestions. |
 
+## SOS Triage and Settlement Ranking
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/dispatch/requests` | Public (rate limited) | Accepts injury, trapped, children, elderly, and source-trust fields and returns a ranked/merged request. |
+| `GET` | `/api/dispatch/triage` | Public | Lists simulated SOS incidents ordered by urgency score and merged report count. |
+| `POST` | `/api/dispatch/spam-burst` | Public (rate limited) | Creates approximately 1000 fake reports and collapses nearby reports into ranked incidents. |
+| `GET` | `/api/shelters/settlement/ranking` | Public | Returns shelter rebuild suitability ranked from water, food, energy, hazard distance, expansion room, and connectivity. |
+
 ## Advisory Console (Assistant)
 
 | Method | Path | Auth | Description |

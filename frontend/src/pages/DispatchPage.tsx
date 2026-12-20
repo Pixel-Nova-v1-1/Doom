@@ -7,6 +7,7 @@ import type {
   EmergencyType,
   RescueRequest,
   RescueSeverity,
+  TriageIncident,
 } from "../types/haven";
 
 interface DispatchPageProps {
@@ -38,6 +39,8 @@ export function DispatchPage({ dispatch, loading, onRefresh }: DispatchPageProps
   const [allocBusy, setAllocBusy] = useState(false);
   const [allocErr, setAllocErr] = useState<string | null>(null);
   const [allocMsg, setAllocMsg] = useState<string | null>(null);
+  const [triage, setTriage] = useState<TriageIncident[]>([]);
+  const [burstMsg, setBurstMsg] = useState("");
 
   function applyPreset(label: string) {
     const p = SEATTLE_ORIGIN_PRESETS.find((x) => x.label === label);
@@ -189,6 +192,36 @@ export function DispatchPage({ dispatch, loading, onRefresh }: DispatchPageProps
           <span className="summary-k">Supply kits</span>
           <span className="summary-v">{dispatch.available_kits}/150</span>
         </div>
+      </div>
+
+      <div className="surface" style={{ marginBottom: "12px" }}>
+        <div className="surface-header">
+          <h2 className="surface-title">Ranked SOS Triage</h2>
+          <button
+            type="button"
+            className="btn btn-sm btn-gold"
+            onClick={async () => {
+              const result = await havenApi.spamSosBurst();
+              setBurstMsg(`${result.created} fake reports collapsed into ${result.collapsed_incidents} ranked incidents.`);
+              setTriage(result.ranked_incidents);
+              onRefresh();
+            }}
+          >
+            Simulate 1000-Report Spam Burst
+          </button>
+        </div>
+        {burstMsg && <div className="notice-banner notice-amber">{burstMsg}</div>}
+        {triage.length > 0 && (
+          <div className="surface-body">
+            {triage.slice(0, 6).map((item) => (
+              <div key={item.id} className="ledger-item">
+                <strong>{item.public_ref}</strong> · urgency {item.urgency_score}
+                {" "} · merged {item.merged_count} · people {item.people_count}
+                {" "} · trust {Math.round(item.source_trust * 100)}%
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {allocMsg && (

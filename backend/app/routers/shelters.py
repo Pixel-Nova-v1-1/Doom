@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Shelter
+from app.models import DisasterIncident, Shelter
 from app.schemas import (
     RegistrationCreateOut,
     ShelterOut,
@@ -25,6 +28,67 @@ from app.services.capacity import register_group_atomic, update_shelter_atomic
 from app.services.serializers import serialize_registration, serialize_shelter
 
 router = APIRouter(prefix="/api/shelters", tags=["Shelters"])
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6371.0
+    p1 = math.radians(lat1)
+    p2 = math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(a))
+
+
+@router.get("/settlement/ranking")
+def settlement_ranking(db: Session = Depends(get_db)) -> list[dict]:
+    shelters = list(db.scalars(select(Shelter).order_by(Shelter.id)))
+    incidents = list(db.scalars(select(DisasterIncident).where(DisasterIncident.status.in_(["ACTIVE", "MONITORING"]))))
+    ranking = []
+    for shelter in shelters:
+        try:
+            facilities = {str(item).lower() for item in json.loads(shelter.facilities_json)}
+        except json.JSONDecodeError:
+            facilities = set()
+        water = 1.0 if any("water" in item for item in facilities) else 0.35
+        food = 1.0 if any("food" in item for item in facilities) else 0.45
+        energy = 1.0 if any("power" in item or "microgrid" in item or "battery" in item for item in facilities) else 0.55
+        hazard_distance = min(
+            [_haversine_km(shelter.latitude, shelter.longitude, inc.center_lat, inc.center_lon) for inc in incidents],
+            default=20.0,
+        )
+        hazard_score = min(1.0, hazard_distance / 8.0)
+        expansion = (shelter.total_capacity - shelter.occupied_capacity) / shelter.total_capacity
+        connectivity = 1.0 if any("comms" in item or "relay" in item for item in facilities) else 0.50
+        score = round(
+            100.0 * (
+                0.20 * water
+                + 0.15 * food
+                + 0.15 * energy
+                + 0.20 * hazard_score
+                + 0.15 * expansion
+                + 0.15 * connectivity
+            ),
+            1,
+        )
+        ranking.append(
+            {
+                "shelter_id": shelter.id,
+                "name": shelter.name,
+                "district": shelter.district,
+                "latitude": shelter.latitude,
+                "longitude": shelter.longitude,
+                "score": score,
+                "water": water,
+                "food_access": food,
+                "energy": energy,
+                "hazard_distance_km": round(hazard_distance, 2),
+                "expansion_room": round(expansion, 3),
+                "connectivity": connectivity,
+                "is_simulated": True,
+            }
+        )
+    return sorted(ranking, key=lambda row: row["score"], reverse=True)
 
 
 @router.get("", response_model=list[ShelterOut])

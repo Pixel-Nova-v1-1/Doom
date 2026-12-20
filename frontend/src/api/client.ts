@@ -23,6 +23,8 @@ import type {
   ScenarioKey,
   Shelter,
   ShelterStatus,
+  SettlementRanking,
+  TriageIncident,
 } from "../types/haven";
 
 const API_BASE =
@@ -124,6 +126,14 @@ export const havenApi = {
     }),
 
   getDispatchOverview: () => request<DispatchOverview>("/api/dispatch/overview"),
+  getTriage: () => request<TriageIncident[]>("/api/dispatch/triage"),
+  spamSosBurst: () =>
+    request<{ created: number; collapsed_incidents: number; ranked_incidents: TriageIncident[] }>(
+      "/api/dispatch/spam-burst",
+      { method: "POST" },
+    ),
+  getSettlementRanking: () =>
+    request<SettlementRanking[]>("/api/shelters/settlement/ranking"),
   submitRescueRequest: (payload: {
     caller_label?: string;
     anonymous: boolean;

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import select, text, update
@@ -49,6 +50,11 @@ def create_rescue_request(
     location_label: str,
     notes: str,
     actor: str = "SMART-911-PORTAL",
+    injured: int = 0,
+    trapped: int = 0,
+    children: int = 0,
+    elderly: int = 0,
+    source_trust: float = 0.25,
 ) -> RescueRequest:
     now = datetime.now(UTC)
     suffix = secrets.token_hex(2).upper()
@@ -79,6 +85,19 @@ def create_rescue_request(
         initial_status = "SHORTAGE"
         shortage_warning = f"Resource shortage: 0 {rec_type.replace('_', ' ')} unit(s) currently available. Request queued for dispatch."
 
+    severity_weight = {"MODERATE": 0.35, "HIGH": 0.65, "CRITICAL": 1.0}.get(severity, 0.35)
+    need_weight = min(
+        1.0,
+        (
+            injured * 0.20
+            + trapped * 0.25
+            + children * 0.10
+            + elderly * 0.10
+            + people_count * 0.03
+        ),
+    )
+    urgency_score = round(min(100.0, (severity_weight * 45 + need_weight * 35 + source_trust * 20)), 1)
+
     req = RescueRequest(
         id=req_id,
         public_ref=public_ref,
@@ -95,6 +114,13 @@ def create_rescue_request(
         notes=neutralize_display_text(notes)[:400],
         scenario_key=scenario,
         is_simulated=1,
+        injured=injured,
+        trapped=trapped,
+        children=children,
+        elderly=elderly,
+        source_trust=source_trust,
+        urgency_score=urgency_score,
+        merged_count=1,
         created_at=now,
         updated_at=now,
     )
@@ -112,6 +138,48 @@ def create_rescue_request(
     db.commit()
     db.refresh(req)
     return req
+
+
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6371.0
+    p1 = math.radians(lat1)
+    p2 = math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(a))
+
+
+def merge_nearby_requests(db: Session, new_request: RescueRequest) -> RescueRequest:
+    """Merge pending reports within 300 m and 15 minutes into the strongest incident."""
+    cutoff = new_request.created_at - timedelta(minutes=15)
+    candidates = list(
+        db.scalars(
+            select(RescueRequest).where(
+                RescueRequest.status.in_(["PENDING", "SHORTAGE"]),
+                RescueRequest.created_at >= cutoff,
+                RescueRequest.id != new_request.id,
+            )
+        )
+    )
+    cluster = [new_request]
+    for candidate in candidates:
+        if distance_km(candidate.latitude, candidate.longitude, new_request.latitude, new_request.longitude) > 0.300:
+            continue
+        cluster.append(candidate)
+    incident = max(cluster, key=lambda row: row.urgency_score)
+    incident.people_count = sum(row.people_count for row in cluster)
+    incident.injured = sum(row.injured for row in cluster)
+    incident.trapped = sum(row.trapped for row in cluster)
+    incident.children = sum(row.children for row in cluster)
+    incident.elderly = sum(row.elderly for row in cluster)
+    incident.merged_count = sum(row.merged_count for row in cluster)
+    for row in cluster:
+        if row.id != incident.id:
+            row.status = "CANCELLED"
+    db.commit()
+    db.refresh(incident)
+    return incident
 
 
 def allocate_resources_atomic(

@@ -90,3 +90,16 @@ def init_db() -> None:
                 ("detection_rate", "FLOAT NOT NULL DEFAULT 0.75"),
             ],
         )
+        _ensure_sqlite_columns(
+            conn,
+            "rescue_requests",
+            [
+                ("injured", "INTEGER NOT NULL DEFAULT 0"),
+                ("trapped", "INTEGER NOT NULL DEFAULT 0"),
+                ("children", "INTEGER NOT NULL DEFAULT 0"),
+                ("elderly", "INTEGER NOT NULL DEFAULT 0"),
+                ("source_trust", "FLOAT NOT NULL DEFAULT 0.25"),
+                ("urgency_score", "FLOAT NOT NULL DEFAULT 0.0"),
+                ("merged_count", "INTEGER NOT NULL DEFAULT 1"),
+            ],
+        )

@@ -279,7 +279,13 @@ Gathering points track check-ins and simulated scanner detections. The estimate 
 
 The command alert tab is presented as an **Alert Outbox**. The public check-in page shows crowd ranges and can simulate a surge.
 
-### 6.10 Advisory console
+### 6.10 SOS triage and settlement ranking
+
+SOS submissions carry injury, trapped, children, elderly, and source-trust signals. HAVEN merges reports within 300 meters and 15 minutes into the highest-urgency representative incident and aggregates people and vulnerable counts. The spam-burst demo creates 1000 clearly labeled simulated reports and collapses them into ranked incidents.
+
+Settlement ranking is calculated for every shelter using water access, food access, energy, distance from active hazards, expansion room, and communications connectivity. The result is labeled simulated and shown as a ranked rebuild list.
+
+### 6.11 Advisory console
 
 The assistant accepts a free-text query and searches for known topics, live shelters, incidents, and alerts. It labels every response:
 
