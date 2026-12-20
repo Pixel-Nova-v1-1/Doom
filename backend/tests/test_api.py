@@ -1,0 +1,527 @@
+"""Comprehensive API, concurrency, validation, and security tests for HAVEN backend."""
+
+from __future__ import annotations
+
+import concurrent.futures
+import json
+import os
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+# Configure isolated test environment BEFORE importing app modules
+_TMP_DB = Path(tempfile.mkdtemp(prefix="haven_test_")) / "test_haven.db"
+os.environ["HAVEN_ENV"] = "test"
+os.environ["HAVEN_DB_PATH"] = str(_TMP_DB)
+os.environ["HAVEN_OPERATOR_USER"] = "test_cmdr"
+os.environ["HAVEN_OPERATOR_PASSWORD"] = "Str0ng!TestPassphrase#99"
+os.environ["HAVEN_SESSION_SECRET"] = "x" * 48
+os.environ["HAVEN_COOKIE_SECURE"] = "false"
+
+from app.config import load_settings
+from app.database import SessionLocal, init_db
+from app.main import app
+from app.models import Shelter
+from app.security import rate_limiter
+from app.seed import seed_database
+
+
+@pytest.fixture(autouse=True)
+def reset_state():
+    rate_limiter.reset()
+    init_db()
+    with SessionLocal() as db:
+        seed_database(db)
+    yield
+
+
+@pytest.fixture()
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def _login(client: TestClient) -> None:
+    resp = client.post(
+        "/api/auth/login",
+        json={"username": "test_cmdr", "password": "Str0ng!TestPassphrase#99"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["authenticated"] is True
+
+
+def test_health_and_security_headers(client: TestClient):
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["database"] == "connected"
+    assert body["mode"] == "SIMULATION"
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("X-Frame-Options") == "DENY"
+    assert "default-src 'none'" in resp.headers.get("Content-Security-Policy", "")
+    assert resp.headers.get("X-Request-ID")
+
+
+def test_dashboard_and_intelligence_endpoints(client: TestClient):
+    dash = client.get("/api/dashboard")
+    assert dash.status_code == 200
+    data = dash.json()
+    assert "SIMULATED" in data["data_notice"]
+    assert data["total_shelters"] == 12
+    assert data["active_incidents_count"] == 5
+    assert data["remaining_capacity"] == data["total_capacity"] - data["occupied_capacity"]
+
+    assert client.get("/api/incidents").status_code == 200
+    assert len(client.get("/api/safe-zones").json()) == 4
+    assert len(client.get("/api/population-overlays").json()) == 5
+    assert len(client.get("/api/alerts").json()) >= 5
+    assert len(client.get("/api/activity").json()) >= 2
+
+
+def test_sql_injection_and_input_validation_blocked(client: TestClient):
+    sqli = client.get("/api/shelters", params={"search": "' OR 1=1 --; DROP TABLE shelters; --"})
+    assert sqli.status_code == 200
+    assert sqli.json() == []
+    # Table still intact
+    assert len(client.get("/api/shelters").json()) == 12
+
+    # Mass assignment rejected (extra='forbid')
+    mass = client.post(
+        "/api/shelters/SHL-001/register",
+        json={
+            "display_name": "Probe",
+            "group_size": 1,
+            "origin_location": "Downtown",
+            "occupied_capacity": 0,
+        },
+    )
+    assert mass.status_code == 422
+
+    # Negative/oversized group size rejected
+    bad_size = client.post(
+        "/api/registrations",
+        json={
+            "anonymous": True,
+            "group_size": -5,
+            "origin_location": "Downtown",
+            "shelter_id": "SHL-001",
+        },
+    )
+    assert bad_size.status_code == 422
+
+    # Non-finite coordinates rejected
+    bad_coord = client.post(
+        "/api/routes/plan",
+        json={
+            "origin_lat": 999.0,
+            "origin_lon": -122.33,
+            "destination_shelter_id": "SHL-001",
+        },
+    )
+    assert bad_coord.status_code == 422
+
+    # Bad shelter ID format rejected
+    bad_id = client.get("/api/registrations", params={"shelter_id": "SHL-001;DROP"})
+    assert bad_id.status_code == 422
+
+
+def test_auth_required_for_protected_mutations(client: TestClient):
+    r1 = client.patch("/api/shelters/SHL-001", json={"occupied_capacity": 100})
+    assert r1.status_code == 401
+
+    r2 = client.patch("/api/registrations/REG-1001", json={"status": "CANCELLED"})
+    assert r2.status_code == 401
+
+    r3 = client.patch("/api/alerts/ALT-001/acknowledge")
+    assert r3.status_code == 401
+
+    # Wrong password rejected
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"username": "test_cmdr", "password": "wrong-password"},
+    )
+    assert bad_login.status_code == 401
+
+
+def test_pii_masking_for_unauthenticated_vs_operator(client: TestClient):
+    unauth = client.get("/api/registrations")
+    assert unauth.status_code == 200
+    rows = unauth.json()
+    named = [r for r in rows if not r["is_anonymous"]]
+    assert named
+    assert all(r["is_masked"] for r in named)
+    assert all("Elena Vance" not in r["display_name"] for r in named)
+
+    _login(client)
+    authed = client.get("/api/registrations")
+    assert authed.status_code == 200
+    assert any(r["display_name"] == "Elena Vance" for r in authed.json())
+
+
+def test_full_shelter_rejects_registration(client: TestClient):
+    resp = client.post(
+        "/api/shelters/SHL-006/register",
+        json={
+            "anonymous": True,
+            "group_size": 2,
+            "origin_location": "Beacon Hill",
+            "priority_needs": "Water",
+        },
+    )
+    assert resp.status_code == 409
+    assert "FULL" in resp.json()["error"]["message"]
+
+
+def test_atomic_concurrent_capacity_enforcement(client: TestClient):
+    # Create a tight shelter with exactly 5 remaining spots via operator update
+    _login(client)
+    s_before = client.get("/api/shelters/SHL-009").json()
+    tight_occ = s_before["total_capacity"] - 5
+    upd = client.patch("/api/shelters/SHL-009", json={"occupied_capacity": tight_occ, "status": "LIMITED"})
+    assert upd.status_code == 200
+
+    def attempt_register(i: int) -> int:
+        with TestClient(app) as local_client:
+            r = local_client.post(
+                "/api/shelters/SHL-009/register",
+                json={
+                    "anonymous": True,
+                    "group_size": 2,
+                    "origin_location": f"Mercer Point {i}",
+                    "priority_needs": "Shelter",
+                },
+            )
+            return r.status_code
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        statuses = list(pool.map(attempt_register, range(8)))
+
+    successes = statuses.count(201)
+    conflicts = statuses.count(409)
+    assert successes == 2, f"Expected exactly 2 groups of 2 to fit in 5 beds, got {statuses}"
+    assert conflicts == 6, f"Expected 6 conflicts, got {statuses}"
+
+    s_after = client.get("/api/shelters/SHL-009").json()
+    assert s_after["occupied_capacity"] == s_before["total_capacity"] - 1
+    assert s_after["remaining_capacity"] == 1
+    assert s_after["occupied_capacity"] <= s_after["total_capacity"]
+
+
+def test_registration_lifecycle_releases_and_restores_capacity(client: TestClient):
+    _login(client)
+    s_start = client.get("/api/shelters/SHL-012").json()
+    created = client.post(
+        "/api/registrations",
+        json={
+            "display_name": "Jordan Mercer",
+            "group_size": 4,
+            "origin_location": "Renton Landing",
+            "shelter_id": "SHL-012",
+            "priority_needs": "General Shelter",
+        },
+    )
+    assert created.status_code == 201
+    reg_id = created.json()["registration"]["id"]
+    s_mid = client.get("/api/shelters/SHL-012").json()
+    assert s_mid["occupied_capacity"] == s_start["occupied_capacity"] + 4
+
+    cancelled = client.patch(f"/api/registrations/{reg_id}", json={"status": "CANCELLED"})
+    assert cancelled.status_code == 200
+    assert cancelled.json()["capacity_held"] is False
+    s_end = client.get("/api/shelters/SHL-012").json()
+    assert s_end["occupied_capacity"] == s_start["occupied_capacity"]
+
+
+def test_routing_hazard_intersection_and_honest_fallback(client: TestClient):
+    # 1) Mock OSRM returning a line straight through INC-001 (Central I-5 polygon)
+    crossing_osrm = [
+        {
+            "distance": 4200,
+            "duration": 660,
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [-122.3235, 47.5850],
+                    [-122.3235, 47.6030],
+                    [-122.3235, 47.6200],
+                ],
+            },
+            "legs": [{"steps": [{"name": "I-5 N", "distance": 4200, "maneuver": {"type": "depart"}}]}],
+        }
+    ]
+    clear_detour_osrm = [
+        {
+            "distance": 6100,
+            "duration": 840,
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [-122.3235, 47.5850],
+                    [-122.3600, 47.6030],
+                    [-122.3509, 47.6215],
+                ],
+            },
+            "legs": [
+                {
+                    "steps": [
+                        {"name": "Elliott Ave W", "distance": 3000, "maneuver": {"type": "depart"}},
+                        {"name": "Detour Waypoint", "distance": 0, "maneuver": {"type": "arrive"}},
+                    ]
+                },
+                {
+                    "steps": [
+                        {"name": "Mercer St", "distance": 3100, "maneuver": {"type": "depart"}},
+                        {"name": "Harrison St", "distance": 0, "maneuver": {"type": "arrive"}},
+                    ]
+                },
+            ],
+        }
+    ]
+
+    def fake_osrm(coords, alternatives=True, timeout=None):
+        _ = (alternatives, timeout)
+        if len(coords) == 2:
+            return crossing_osrm
+        return clear_detour_osrm
+
+    with patch("app.services.routing._call_osrm", side_effect=fake_osrm):
+        res = client.post(
+            "/api/routes/plan",
+            json={
+                "origin_lat": 47.5850,
+                "origin_lon": -122.3235,
+                "origin_label": "Pioneer Test Point",
+                "destination_shelter_id": "SHL-001",
+                "avoid_hazards": True,
+            },
+        )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "OK"
+    assert len(body["routes"]) == 1
+    assert len(body["rejected_routes"]) == 1
+    assert body["rejected_routes"][0]["validation_status"] == "REJECTED_HAZARD"
+    assert body["rejected_routes"][0]["intersecting_incidents"][0]["code"] == "SIM-HZ-01"
+    # Only VALID_CLEAR detour is recommended
+    rec = next(r for r in body["routes"] if r["id"] == body["recommended_route_id"])
+    assert rec["validation_status"] == "VALID_CLEAR"
+    assert rec["hazard_status"] == "NO_KNOWN_SIMULATED_HAZARDS"
+    assert "NOT a guarantee" in rec["hazard_note"]
+    # Intermediate detour waypoint arrival should be suppressed; only final step arrives at shelter
+    arrive_steps = [s for s in rec["steps"] if "Arrive at destination shelter" in s["instruction"]]
+    assert len(arrive_steps) == 1
+    assert any("Continue detour" in s["instruction"] for s in rec["steps"])
+
+    # 1b) If ALL candidate routes cross prohibited hazards -> NO_SAFE_ROUTE (never recommend unsafe!)
+    with patch("app.services.routing._call_osrm", return_value=crossing_osrm):
+        blocked = client.post(
+            "/api/routes/plan",
+            json={
+                "origin_lat": 47.5850,
+                "origin_lon": -122.3235,
+                "origin_label": "Blocked Probe",
+                "destination_shelter_id": "SHL-001",
+                "avoid_hazards": True,
+            },
+        )
+    assert blocked.status_code == 200
+    bbody = blocked.json()
+    assert bbody["status"] == "NO_SAFE_ROUTE"
+    assert bbody["recommended_route_id"] is None
+    assert bbody["routes"] == []
+    assert len(bbody["rejected_routes"]) >= 1
+    assert bbody["no_safe_route_reason"] is not None
+
+    # 2) Mock OSRM outage -> honest fallback, no fabricated road geometry
+    import httpx
+
+    with patch("app.services.routing._call_osrm", side_effect=httpx.ConnectError("offline")):
+        down = client.post(
+            "/api/routes/plan",
+            json={
+                "origin_lat": 47.5850,
+                "origin_lon": -122.3235,
+                "destination_shelter_id": "SHL-001",
+            },
+        )
+    assert down.status_code == 200
+    dbody = down.json()
+    assert dbody["status"] == "UNAVAILABLE"
+    assert dbody["fallback_mode"] is True
+    assert dbody["routes"] == []
+    assert dbody["straight_line_reference_km"] is not None
+    assert "NOT a drivable road route" in dbody["unavailable_reason"]
+
+
+def test_assistant_honest_rule_based_and_medical_boundary(client: TestClient):
+    r1 = client.post("/api/assistant/query", json={"message": "Which shelter has open beds in Bellevue?"})
+    assert r1.status_code == 200
+    body = r1.json()
+    assert body["engine_mode"] == "RULE_BASED_LOCAL"
+    assert "NOT produced by a generative AI model" in body["disclaimer"]
+    assert "Bellevue" in body["reply"]
+
+    r2 = client.post("/api/assistant/query", json={"message": "What medicine dose should I give for severe bleeding?"})
+    assert r2.status_code == 200
+    assert "NOT a medical professional" in r2.json()["reply"]
+    assert "medical_boundary" in r2.json()["matched_topics"]
+
+
+def test_production_config_fails_closed(monkeypatch):
+    monkeypatch.setenv("HAVEN_ENV", "production")
+    monkeypatch.delenv("HAVEN_SESSION_SECRET", raising=False)
+    monkeypatch.delenv("HAVEN_OPERATOR_PASSWORD", raising=False)
+    monkeypatch.setenv("HAVEN_CORS_ORIGINS", "https://haven.example.org")
+    with pytest.raises(RuntimeError, match="HAVEN_SESSION_SECRET"):
+        load_settings()
+
+    monkeypatch.setenv("HAVEN_SESSION_SECRET", "a" * 40)
+    with pytest.raises(RuntimeError, match="HAVEN_OPERATOR_PASSWORD"):
+        load_settings()
+
+    monkeypatch.setenv("HAVEN_OPERATOR_PASSWORD", "SecureProdPass!2026")
+    monkeypatch.setenv("HAVEN_CORS_ORIGINS", "*")
+    with pytest.raises(RuntimeError, match="Wildcard CORS"):
+        load_settings()
+
+
+def test_xss_payload_stored_safely_and_no_html_in_errors(client: TestClient):
+    xss = "<script>alert('xss')</script>"
+    resp = client.post(
+        "/api/registrations",
+        json={
+            "display_name": xss,
+            "group_size": 1,
+            "origin_location": "Queen Anne",
+            "shelter_id": "SHL-001",
+            "priority_needs": "Water",
+        },
+    )
+    assert resp.status_code == 201
+    # API returns pure JSON (nosniff + JSON content-type), frontend renders via React text nodes
+    assert resp.headers["content-type"].startswith("application/json")
+    # Invalid JSON / unknown route produces JSON error without traceback
+    missing = client.get("/api/shelters/SHL-999")
+    assert missing.status_code == 404
+    err_text = json.dumps(missing.json())
+    assert "Traceback" not in err_text
+    _ = Shelter
+
+
+def test_operation_doomfall_scenarios_and_reset(client: TestClient):
+    listed = client.get("/api/scenarios")
+    assert listed.status_code == 200
+    keys = {s["key"] for s in listed.json()}
+    assert keys == {"NORMAL", "TSUNAMI", "EARTHQUAKE", "INFRASTRUCTURE", "COMBINED"}
+
+    # Activate Tsunami
+    tsu = client.post("/api/scenarios/TSUNAMI/activate")
+    assert tsu.status_code == 200
+    assert tsu.json()["active_scenario"] == "TSUNAMI"
+    incs = client.get("/api/incidents").json()
+    assert all(i["hazard_type"] == "TSUNAMI" for i in incs)
+    assert all(i["buffer_meters"] == 120 for i in incs)
+    assert any(i["depth_meters_sim"] for i in incs)
+    dash = client.get("/api/dashboard").json()
+    assert dash["active_scenario"] == "TSUNAMI"
+
+    # Activate Combined (all 4 hazard types + wildfire 350m buffer)
+    comb = client.post("/api/scenarios/COMBINED/activate")
+    assert comb.status_code == 200
+    c_incs = client.get("/api/incidents").json()
+    c_types = {i["hazard_type"] for i in c_incs}
+    assert c_types == {"TSUNAMI", "EARTHQUAKE", "WILDFIRE", "INFRASTRUCTURE"}
+    wildfire = next(i for i in c_incs if i["hazard_type"] == "WILDFIRE")
+    assert wildfire["buffer_meters"] == 350
+
+    # Reset restores baseline INFRASTRUCTURE scenario & full rescue inventory
+    rst = client.post("/api/scenarios/reset")
+    assert rst.status_code == 200
+    assert rst.json()["active_scenario"] == "INFRASTRUCTURE"
+    ov = client.get("/api/dispatch/overview").json()
+    assert ov["available_vehicles"] == 8
+    assert ov["available_medical_teams"] == 4
+    assert ov["available_boats"] == 3
+    assert ov["available_personnel"] == 24
+    assert ov["available_kits"] == 150
+
+
+def test_smart_911_double_allocation_race_and_release(client: TestClient):
+    client.post("/api/scenarios/TSUNAMI/activate")
+    ov0 = client.get("/api/dispatch/overview").json()
+    assert ov0["available_boats"] == 3
+    reqs = ov0["requests"]
+    assert len(reqs) >= 2
+    r1_id, r2_id = reqs[0]["id"], reqs[1]["id"]
+
+    # 6 threads race to allocate the exact same rescue boat BOT-01!
+    def race_alloc(idx: int) -> int:
+        with TestClient(app) as local_c:
+            target = r1_id if idx % 2 == 0 else r2_id
+            resp = local_c.post(
+                f"/api/dispatch/requests/{target}/allocate",
+                json={"unit_ids": ["BOT-01"], "personnel_count": 4, "kits_count": 10},
+            )
+            return resp.status_code
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        codes = list(pool.map(race_alloc, range(6)))
+
+    assert codes.count(200) == 1, f"Expected exactly ONE boat allocation, got {codes}"
+    assert codes.count(409) == 5, f"Expected 5 double-allocation conflicts, got {codes}"
+
+    ov1 = client.get("/api/dispatch/overview").json()
+    assert ov1["available_boats"] == 2
+    assert ov1["available_personnel"] == 20
+    assert ov1["available_kits"] == 140
+
+    # Complete the dispatched request -> releases BOT-01 and 4 personnel cleanly
+    dispatched_req = next(r for r in ov1["requests"] if r["status"] == "DISPATCHED")
+    done = client.post(f"/api/dispatch/requests/{dispatched_req['id']}/complete")
+    assert done.status_code == 200
+    assert done.json()["status"] == "COMPLETED"
+
+    ov2 = client.get("/api/dispatch/overview").json()
+    assert ov2["available_boats"] == 3
+    assert ov2["available_personnel"] == 24
+    # Consumed kits stay decremented unless restore_kits=true
+    assert ov2["available_kits"] == 140
+
+    # Deplete remaining 2 boats, verify new WATER_RESCUE enters SHORTAGE
+    new_req = client.post(
+        "/api/dispatch/requests",
+        json={
+            "anonymous": True,
+            "emergency_type": "WATER_RESCUE",
+            "severity": "CRITICAL",
+            "people_count": 3,
+            "latitude": 47.603,
+            "longitude": -122.34,
+            "location_label": "Pier 54",
+        },
+    ).json()
+    client.post(
+        f"/api/dispatch/requests/{new_req['id']}/allocate",
+        json={"unit_ids": ["BOT-01", "BOT-02", "BOT-03"], "personnel_count": 6, "kits_count": 0},
+    )
+    shortage = client.post(
+        "/api/dispatch/requests",
+        json={
+            "anonymous": True,
+            "emergency_type": "WATER_RESCUE",
+            "severity": "CRITICAL",
+            "people_count": 2,
+            "latitude": 47.605,
+            "longitude": -122.342,
+            "location_label": "Pier 57",
+        },
+    ).json()
+    assert shortage["status"] == "SHORTAGE"
+    assert "0 BOAT" in shortage["shortage_warning"]
+
+    # Reset back to baseline for clean state
+    client.post("/api/scenarios/reset")
