@@ -143,6 +143,52 @@ class PopulationOverlayOut(BaseModel):
     is_simulated: bool
 
 
+class EvacuationZoneOut(BaseModel):
+    id: str
+    name: str
+    district: str
+    polygon: dict[str, Any]
+    latitude: float
+    longitude: float
+    population: int
+    vulnerable_count: int
+    status: str
+    comms_reachable: bool
+    is_simulated: bool
+
+
+class PlanWaveOut(BaseModel):
+    id: str
+    plan_id: str
+    zone_id: str
+    shelter_id: str
+    shelter_name: str
+    registration_id: str | None
+    wave_index: int
+    priority_group: str
+    people: int
+    depart_tick: int
+    eta_min: int
+    risk_score: float
+    road_key: str
+    route_geometry: dict[str, Any]
+    explanation: str
+    status: str
+    expires_at: datetime
+
+
+class EvacuationPlanOut(BaseModel):
+    id: str
+    zone_id: str
+    zone_name: str
+    status: Literal["PROPOSED", "ISSUED", "SUPERSEDED", "CANCELLED"]
+    planned_flow: dict[str, int]
+    superseded_reason: str | None
+    created_at: datetime
+    issued_at: datetime | None
+    waves: list[PlanWaveOut]
+
+
 # ---- Registrations ----
 
 class RegistrationCreateRequest(StrictBase):

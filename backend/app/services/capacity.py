@@ -43,6 +43,7 @@ def register_group_atomic(
     display_name: str | None,
     anonymous: bool,
     actor: str = "PUBLIC-PORTAL",
+    initial_status: str = "CHECKED_IN",
 ) -> tuple[DisplacedRegistration, Shelter]:
     """Atomically reserve shelter capacity and insert a displaced registration record."""
     now = datetime.now(UTC)
@@ -139,7 +140,7 @@ def register_group_atomic(
             group_size=group_size,
             origin_location=safe_origin,
             shelter_id=shelter_id,
-            status="CHECKED_IN",
+            status=initial_status,
             priority_needs=safe_needs,
             capacity_held=1,
             registered_at=now,

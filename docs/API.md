@@ -85,6 +85,25 @@ Operator-protected mutations require an HMAC-SHA256 signed `HttpOnly`, `SameSite
 | `POST` | `/api/dispatch/requests/{id}/allocate` | Public (rate limited: 40/min) | Atomically reserves units, personnel, and supply kits (`BEGIN IMMEDIATE`); returns `409` on double allocation or pool shortage. |
 | `POST` | `/api/dispatch/requests/{id}/complete` | Public (rate limited: 40/min) | Completes a request and atomically returns deployed units and personnel to available inventory (`?restore_kits=false`). |
 
+## Simulated Evacuation Zones & Plans
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/zones` | Public | Lists six or more simulated Seattle-area evacuation zones and vulnerable populations. |
+| `POST` | `/api/plans/{zone_id}/propose` | Public | Scores open shelters and reserves PENDING seats in vulnerable-first, then general-population waves. |
+| `GET` | `/api/plans` | Public | Lists proposed, issued, and superseded evacuation plans, including route geometry and planned road flow. |
+| `POST` | `/api/plans/{plan_id}/issue` | Operator / commander | Issues a proposed plan, changes pending waves to issued, and generates a simulated zone alert or field-team assignment. |
+
+Plans use `PENDING` displaced registrations for reservation. Unchecked PENDING reservations expire after ETA plus a 15-minute grace period and release their seats. Proposal scoring is:
+
+```text
+0.35 * available_ratio
+- 0.30 * route_risk
+- 0.15 * normalized_eta
+- 0.10 * projected_load
++ 0.10 * needs_match
+```
+
 ## Advisory Console (Assistant)
 
 | Method | Path | Auth | Description |

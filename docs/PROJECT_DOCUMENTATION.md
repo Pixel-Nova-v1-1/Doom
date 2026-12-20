@@ -255,7 +255,13 @@ Response states:
 
 No allocation endpoint should be able to reserve an unavailable unit or exceed a resource pool.
 
-### 6.6 Advisory console
+### 6.6 Whole-city evacuation planning
+
+HAVEN can propose and issue evacuation plans for seven seeded simulated population zones. A proposal splits the population into vulnerable-first and general-population waves, selects three nearest open shelters, and scores each shelter using availability, route risk, ETA, projected load, and facility needs match.
+
+Every placed wave reserves seats using the existing `BEGIN IMMEDIATE` shelter capacity service. The reservation is stored as a `PENDING` registration until ETA plus a 15-minute grace period. Expired or unissued reservations release their seats. A plan issue is operator-protected and creates a simulated evacuation alert or field-team assignment for unreachable communications zones.
+
+### 6.7 Advisory console
 
 The assistant accepts a free-text query and searches for known topics, live shelters, incidents, and alerts. It labels every response:
 

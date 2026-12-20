@@ -159,6 +159,81 @@ class PopulationOverlay(Base):
     is_simulated: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+class EvacuationZone(Base):
+    """Simulated population zone used by the whole-city evacuation planner."""
+
+    __tablename__ = "evacuation_zones"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    district: Mapped[str] = mapped_column(String(64), nullable=False)
+    polygon_geojson: Mapped[str] = mapped_column(Text, nullable=False)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    population: Mapped[int] = mapped_column(Integer, nullable=False)
+    vulnerable_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="MONITOR")
+    comms_reachable: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    is_simulated: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class EvacuationPlan(Base):
+    __tablename__ = "evacuation_plans"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PROPOSED', 'ISSUED', 'SUPERSEDED', 'CANCELLED')",
+            name="ck_evacuation_plan_status",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    zone_id: Mapped[str] = mapped_column(
+        String(24), ForeignKey("evacuation_zones.id", ondelete="RESTRICT"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="PROPOSED")
+    planned_flow_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    superseded_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PlanWave(Base):
+    __tablename__ = "plan_waves"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING', 'ISSUED', 'DEPARTED', 'CHECKED_IN', 'CANCELLED', 'EXPIRED')",
+            name="ck_plan_wave_status",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    plan_id: Mapped[str] = mapped_column(
+        String(24), ForeignKey("evacuation_plans.id", ondelete="CASCADE"), nullable=False
+    )
+    zone_id: Mapped[str] = mapped_column(
+        String(24), ForeignKey("evacuation_zones.id", ondelete="RESTRICT"), nullable=False
+    )
+    shelter_id: Mapped[str] = mapped_column(
+        String(24), ForeignKey("shelters.id", ondelete="RESTRICT"), nullable=False
+    )
+    registration_id: Mapped[str | None] = mapped_column(
+        String(24), ForeignKey("displaced_registrations.id", ondelete="SET NULL"), nullable=True
+    )
+    wave_index: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    priority_group: Mapped[str] = mapped_column(String(24), nullable=False, default="GENERAL")
+    people: Mapped[int] = mapped_column(Integer, nullable=False)
+    depart_tick: Mapped[int] = mapped_column(Integer, nullable=False)
+    eta_min: Mapped[int] = mapped_column(Integer, nullable=False)
+    risk_score: Mapped[float] = mapped_column(Float, nullable=False)
+    road_key: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    route_geometry_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    explanation: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="PENDING")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class DisplacedRegistration(Base):
     __tablename__ = "displaced_registrations"
     __table_args__ = (

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     DisplacedRegistration,
+    EvacuationZone,
     PopulationOverlay,
     SafeZone,
     Shelter,
@@ -24,6 +25,55 @@ from app.services.scenarios import (
 
 def _ts(minutes_ago: int) -> datetime:
     return datetime.now(UTC) - timedelta(minutes=minutes_ago)
+
+
+def _square_polygon(lat: float, lon: float, size: float = 0.018) -> str:
+    half = size
+    return json.dumps(
+        {
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [lon - half, lat - half],
+                    [lon + half, lat - half],
+                    [lon + half, lat + half],
+                    [lon - half, lat + half],
+                    [lon - half, lat - half],
+                ]
+            ],
+        }
+    )
+
+
+def seed_evacuation_zones(db: Session) -> None:
+    """Idempotently seed seven simulated Seattle-area population zones."""
+    zones = [
+        ("EVZ-01", "Central Waterfront", "Belltown", 47.6092, -122.3408, 2800, 520, 1),
+        ("EVZ-02", "Capitol Hill High Ridge", "Capitol Hill", 47.6245, -122.3182, 1900, 310, 1),
+        ("EVZ-03", "University Corridor", "University District", 47.6598, -122.3145, 2200, 440, 1),
+        ("EVZ-04", "Northgate Transit Sector", "Northgate", 47.7056, -122.3231, 1600, 280, 1),
+        ("EVZ-05", "West Seattle Junction", "West Seattle", 47.5612, -122.3867, 2400, 590, 0),
+        ("EVZ-06", "Rainier and Georgetown", "South Seattle", 47.5415, -122.3208, 2100, 460, 1),
+        ("EVZ-07", "Lake City North", "Lake City", 47.7072, -122.2955, 1750, 250, 1),
+    ]
+    for zone_id, name, district, lat, lon, population, vulnerable, comms in zones:
+        if db.get(EvacuationZone, zone_id) is None:
+            db.add(
+                EvacuationZone(
+                    id=zone_id,
+                    name=name,
+                    district=district,
+                    polygon_geojson=_square_polygon(lat, lon),
+                    latitude=lat,
+                    longitude=lon,
+                    population=population,
+                    vulnerable_count=vulnerable,
+                    status="MONITOR",
+                    comms_reachable=comms,
+                    is_simulated=1,
+                )
+            )
+    db.commit()
 
 
 def seed_database(db: Session) -> None:
@@ -169,3 +219,5 @@ def seed_database(db: Session) -> None:
     else:
         # Upgrading existing v1 DB: preserve shelters & registrations, ensure new inventory exists
         seed_dispatch_inventory(db)
+
+    seed_evacuation_zones(db)

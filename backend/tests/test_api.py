@@ -567,3 +567,73 @@ def test_frontend_spa_is_served_from_fastapi_when_dist_exists(client: TestClient
     response = client.get("/evacuation")
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
+
+
+def test_evacuation_zones_and_vulnerable_first_plan(client: TestClient):
+    zones = client.get("/api/zones")
+    assert zones.status_code == 200
+    assert len(zones.json()) == 7
+    assert all(z["is_simulated"] is True for z in zones.json())
+
+    raw_route = {
+        "distance": 5000.0,
+        "duration": 900.0,
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[-122.3408, 47.6092], [-122.3509, 47.6215]],
+        },
+        "legs": [],
+    }
+    with patch("app.services.routing._call_osrm", return_value=[raw_route]):
+        proposed = client.post("/api/plans/EVZ-01/propose")
+
+    assert proposed.status_code == 200
+    plan = proposed.json()
+    assert plan["status"] == "PROPOSED"
+    assert plan["zone_id"] == "EVZ-01"
+    assert plan["waves"]
+    assert sum(w["people"] for w in plan["waves"]) <= 2800
+
+    priorities = [w["priority_group"] for w in plan["waves"]]
+    first_general = priorities.index("GENERAL") if "GENERAL" in priorities else len(priorities)
+    assert all(p == "VULNERABLE" for p in priorities[:first_general])
+
+    shelter_totals = {s["id"]: s for s in client.get("/api/shelters").json()}
+    for shelter in shelter_totals.values():
+        assert shelter["occupied_capacity"] <= shelter["total_capacity"]
+
+    unauthorized = client.post(f"/api/plans/{plan['id']}/issue")
+    assert unauthorized.status_code == 401
+
+    _login(client)
+    issued = client.post(f"/api/plans/{plan['id']}/issue")
+    assert issued.status_code == 200
+    assert issued.json()["status"] == "ISSUED"
+    assert all(w["status"] == "ISSUED" for w in issued.json()["waves"])
+
+
+def test_evacuation_plan_never_oversells_reservations(client: TestClient):
+    raw_route = {
+        "distance": 4000.0,
+        "duration": 720.0,
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[-122.3182, 47.6245], [-122.3149, 47.6324]],
+        },
+        "legs": [],
+    }
+    with patch("app.services.routing._call_osrm", return_value=[raw_route]):
+        proposed = client.post("/api/plans/EVZ-02/propose")
+
+    assert proposed.status_code == 200
+    plan = proposed.json()
+    placed_by_shelter: dict[str, int] = {}
+    for wave in plan["waves"]:
+        placed_by_shelter[wave["shelter_id"]] = (
+            placed_by_shelter.get(wave["shelter_id"], 0) + wave["people"]
+        )
+
+    for shelter_id, additional in placed_by_shelter.items():
+        shelter = client.get(f"/api/shelters/{shelter_id}").json()
+        assert additional <= shelter["total_capacity"]
+        assert shelter["occupied_capacity"] <= shelter["total_capacity"]

@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 
+from sqlalchemy import select
+
 from app.models import (
     DisasterIncident,
     DispatchAllocation,
     DisplacedRegistration,
     EmergencyAlert,
+    EvacuationPlan,
     EvacuationRoute,
+    EvacuationZone,
+    PlanWave,
     PopulationOverlay,
     RescueRequest,
     RescueUnit,
@@ -22,8 +27,11 @@ from app.schemas import (
     ActivityOut,
     AlertOut,
     DispatchAllocationOut,
+    EvacuationPlanOut,
+    EvacuationZoneOut,
     HazardIntersection,
     IncidentOut,
+    PlanWaveOut,
     PopulationOverlayOut,
     RegistrationOut,
     RescueRequestOut,
@@ -119,6 +127,82 @@ def serialize_overlay(o: PopulationOverlay) -> PopulationOverlayOut:
         density_level=o.density_level,
         radius_meters=o.radius_meters,
         is_simulated=bool(o.is_simulated),
+    )
+
+
+def serialize_evacuation_zone(zone: EvacuationZone) -> EvacuationZoneOut:
+    try:
+        polygon = json.loads(zone.polygon_geojson)
+    except json.JSONDecodeError:
+        polygon = {"type": "Polygon", "coordinates": []}
+    return EvacuationZoneOut(
+        id=zone.id,
+        name=zone.name,
+        district=zone.district,
+        polygon=polygon,
+        latitude=zone.latitude,
+        longitude=zone.longitude,
+        population=zone.population,
+        vulnerable_count=zone.vulnerable_count,
+        status=zone.status,
+        comms_reachable=bool(zone.comms_reachable),
+        is_simulated=bool(zone.is_simulated),
+    )
+
+
+def serialize_plan_wave(wave: PlanWave, shelter_name: str) -> PlanWaveOut:
+    try:
+        geometry = json.loads(wave.route_geometry_json)
+    except json.JSONDecodeError:
+        geometry = {}
+    return PlanWaveOut(
+        id=wave.id,
+        plan_id=wave.plan_id,
+        zone_id=wave.zone_id,
+        shelter_id=wave.shelter_id,
+        shelter_name=shelter_name,
+        registration_id=wave.registration_id,
+        wave_index=wave.wave_index,
+        priority_group=wave.priority_group,
+        people=wave.people,
+        depart_tick=wave.depart_tick,
+        eta_min=wave.eta_min,
+        risk_score=wave.risk_score,
+        road_key=wave.road_key,
+        route_geometry=geometry,
+        explanation=wave.explanation,
+        status=wave.status,
+        expires_at=wave.expires_at,
+    )
+
+
+def serialize_evacuation_plan(
+    db,
+    plan: EvacuationPlan,
+) -> EvacuationPlanOut:
+    zone = db.get(EvacuationZone, plan.zone_id)
+    try:
+        planned_flow = json.loads(plan.planned_flow_json)
+        if not isinstance(planned_flow, dict):
+            planned_flow = {}
+    except json.JSONDecodeError:
+        planned_flow = {}
+    waves = []
+    for wave in db.scalars(
+        select(PlanWave).where(PlanWave.plan_id == plan.id).order_by(PlanWave.wave_index)
+    ):
+        shelter = db.get(Shelter, wave.shelter_id)
+        waves.append(serialize_plan_wave(wave, shelter.name if shelter else wave.shelter_id))
+    return EvacuationPlanOut(
+        id=plan.id,
+        zone_id=plan.zone_id,
+        zone_name=zone.name if zone else plan.zone_id,
+        status=plan.status,
+        planned_flow={str(key): int(value) for key, value in planned_flow.items()},
+        superseded_reason=plan.superseded_reason,
+        created_at=plan.created_at,
+        issued_at=plan.issued_at,
+        waves=waves,
     )
 
 
