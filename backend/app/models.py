@@ -181,6 +181,8 @@ class GatheringPoint(Base):
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     check_ins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    scanner_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    detection_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.75)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=500)
     is_simulated: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 

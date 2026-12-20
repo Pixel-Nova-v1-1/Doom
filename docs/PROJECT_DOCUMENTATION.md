@@ -273,7 +273,13 @@ HAVEN supports four demo roles: commander, shelter manager, field team, and citi
 
 The shelter manager, field team, public zone, and check-in pages use the existing single-origin frontend. Gathering-point check-ins are explicitly simulated and update a persisted point headcount.
 
-### 6.9 Advisory console
+### 6.9 Crowd estimation and alert outbox
+
+Gathering points track check-ins and simulated scanner detections. The estimate is the maximum of check-ins and scanner detections divided by the configured detection rate, with low/high bounds at 85% and 115% of the estimate. When projected crowd exceeds 85% of gathering-point capacity, HAVEN creates a single unacknowledged simulated overflow alert and suggests routing the next arrivals to overflow capacity.
+
+The command alert tab is presented as an **Alert Outbox**. The public check-in page shows crowd ranges and can simulate a surge.
+
+### 6.10 Advisory console
 
 The assistant accepts a free-text query and searches for known topics, live shelters, incidents, and alerts. It labels every response:
 

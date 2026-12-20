@@ -385,7 +385,10 @@ class GatheringPointOut(BaseModel):
     latitude: float
     longitude: float
     check_ins: int
+    scanner_count: int
+    detection_rate: float
     capacity: int
+    crowd_estimate: dict[str, int]
     is_simulated: bool
 
 

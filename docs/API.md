@@ -122,7 +122,10 @@ Plans use `PENDING` displaced registrations for reservation. Unchecked PENDING r
 | `POST` | `/api/auth/login` | Public | Authenticates commander, shelter manager, field team, or citizen demo role. |
 | `GET` | `/api/checkin/{point_id}` | Public | Returns simulated gathering-point headcount. |
 | `POST` | `/api/checkin/{point_id}` | Public (rate limited) | Increments the simulated gathering-point headcount. |
+| `GET` | `/api/checkin/{point_id}/estimate` | Public | Returns check-ins plus simulated scanner-derived crowd value and low/high range. |
+| `POST` | `/api/checkin/{point_id}/surge` | Public | Adds simulated scanner detections and check-ins, raising an overflow alert when the threshold is crossed. |
 | `POST` | `/api/field/report` | Field Team / Commander | Logs blocked-road, crowd, or verified-SOS information to the activity ledger. |
+| `GET` | `/api/alerts/outbox` | Public | Lists unacknowledged alert-outbox entries, including crowd overflow suggestions. |
 
 ## Advisory Console (Assistant)
 

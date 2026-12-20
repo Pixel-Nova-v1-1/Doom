@@ -227,11 +227,22 @@ def seed_database(db: Session) -> None:
         db.add(SimState(id="SIMULATION", tick=0, threat_level=1, auto_tick=0))
         db.commit()
     gathering_points = [
-        ("GP-01", "Seattle Center Assembly Point", 47.6215, -122.3509, 480),
-        ("GP-02", "Bellevue Civic Gathering Point", 47.6152, -122.1932, 650),
-        ("GP-03", "West Seattle Ferry Staging", 47.5815, -122.3895, 420),
+        ("GP-01", "Seattle Center Assembly Point", 47.6215, -122.3509, 480, 210),
+        ("GP-02", "Bellevue Civic Gathering Point", 47.6152, -122.1932, 650, 320),
+        ("GP-03", "West Seattle Ferry Staging", 47.5815, -122.3895, 420, 180),
     ]
-    for point_id, name, lat, lon, capacity in gathering_points:
+    for point_id, name, lat, lon, capacity, scanner_count in gathering_points:
         if db.get(GatheringPoint, point_id) is None:
-            db.add(GatheringPoint(id=point_id, name=name, latitude=lat, longitude=lon, check_ins=0, capacity=capacity))
+            db.add(
+                GatheringPoint(
+                    id=point_id,
+                    name=name,
+                    latitude=lat,
+                    longitude=lon,
+                    check_ins=0,
+                    scanner_count=scanner_count,
+                    detection_rate=0.75,
+                    capacity=capacity,
+                )
+            )
     db.commit()

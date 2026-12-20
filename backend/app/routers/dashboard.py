@@ -154,6 +154,16 @@ def list_alerts(
     return [serialize_alert(a) for a in db.scalars(stmt)]
 
 
+@router.get("/alerts/outbox", response_model=list[AlertOut])
+def get_alert_outbox(db: Session = Depends(get_db)) -> list[AlertOut]:
+    alerts = db.scalars(
+        select(EmergencyAlert)
+        .where(EmergencyAlert.acknowledged == 0)
+        .order_by(EmergencyAlert.issued_at.desc())
+    )
+    return [serialize_alert(alert) for alert in alerts]
+
+
 @router.patch("/alerts/{alert_id}/acknowledge", response_model=AlertOut)
 def acknowledge_alert(
     alert_id: str,

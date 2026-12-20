@@ -741,3 +741,24 @@ def test_public_checkin_and_gathering_point(client: TestClient):
     checked = client.post("/api/checkin/GP-01")
     assert checked.status_code == 200
     assert checked.json()["check_ins"] == before + 1
+
+
+def test_crowd_estimate_range_and_overflow_surge(client: TestClient):
+    estimate = client.get("/api/checkin/GP-01/estimate")
+    assert estimate.status_code == 200
+    crowd = estimate.json()["crowd_estimate"]
+    assert crowd["low"] <= crowd["value"] <= crowd["high"]
+
+    surge = client.post(
+        "/api/checkin/GP-01/surge",
+        json={"simulated_scanner_delta": 260, "checkin_delta": 80},
+    )
+    assert surge.status_code == 200
+    surged = surge.json()["crowd_estimate"]
+    assert surged["value"] >= surge.json()["check_ins"]
+
+    outbox = client.get("/api/alerts/outbox")
+    assert outbox.status_code == 200
+    overflow = [alert for alert in outbox.json() if "crowd alert" in alert["title"].lower()]
+    assert overflow
+    assert "overflow" in overflow[0]["message"].lower()

@@ -82,3 +82,11 @@ def init_db() -> None:
                 ("rejection_reason", "VARCHAR(300)"),
             ],
         )
+        _ensure_sqlite_columns(
+            conn,
+            "gathering_points",
+            [
+                ("scanner_count", "INTEGER NOT NULL DEFAULT 0"),
+                ("detection_rate", "FLOAT NOT NULL DEFAULT 0.75"),
+            ],
+        )

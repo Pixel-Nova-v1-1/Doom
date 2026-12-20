@@ -369,6 +369,9 @@ export interface GatheringPoint {
   latitude: number;
   longitude: number;
   check_ins: number;
+  scanner_count: number;
+  detection_rate: number;
   capacity: number;
+  crowd_estimate: { value: number; low: number; high: number };
   is_simulated: boolean;
 }

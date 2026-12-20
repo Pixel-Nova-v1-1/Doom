@@ -104,6 +104,13 @@ export const havenApi = {
     request<GatheringPoint>(`/api/checkin/${encodeURIComponent(pointId)}`),
   checkin: (pointId: string) =>
     request<GatheringPoint>(`/api/checkin/${encodeURIComponent(pointId)}`, { method: "POST" }),
+  estimateCheckin: (pointId: string) =>
+    request<GatheringPoint>(`/api/checkin/${encodeURIComponent(pointId)}/estimate`),
+  surgeCheckin: (pointId: string, payload: { simulated_scanner_delta: number; checkin_delta: number }) =>
+    request<GatheringPoint>(`/api/checkin/${encodeURIComponent(pointId)}/surge`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   submitFieldReport: (payload: {
     report_type: string;
     location: string;

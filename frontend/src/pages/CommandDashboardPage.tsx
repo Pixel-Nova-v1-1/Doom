@@ -204,7 +204,7 @@ export function CommandDashboardPage({
             className={`intel-tab ${activeTab === "alerts" ? "active" : ""}`}
             onClick={() => setActiveTab("alerts")}
           >
-            Alerts ({dashboard.unacknowledged_alerts})
+            Alert Outbox ({dashboard.unacknowledged_alerts})
           </button>
           <button
             type="button"
