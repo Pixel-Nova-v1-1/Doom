@@ -144,7 +144,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <AppShell
-          crisisLevel={dashboard?.crisis_level ?? "ONLINE"}
+          crisisLevel={dashboard?.crisis_level ?? (error ? "OFFLINE" : "SYNCING")}
           activeScenario={dashboard?.active_scenario ?? "INFRASTRUCTURE"}
           scenarios={scenarios}
           scenarioBusy={scenarioBusy}
@@ -178,10 +178,11 @@ export function App() {
                   safeZones={safeZones}
                   overlays={overlays}
                   rescueRequests={dispatch?.requests ?? []}
+                  dispatch={dispatch}
                   loading={loading}
                   error={error}
                   session={session}
-                  onRefresh={() => void loadAll()}
+                  onRefresh={loadAll}
                   onRequestAuth={() => setOpModalOpen(true)}
                 />
               }

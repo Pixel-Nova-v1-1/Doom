@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -13,6 +13,8 @@ from app.services.scenarios import (
     SCENARIO_META,
     activate_scenario,
     get_active_scenario,
+    init_doomfall_demo,
+    reset_doomfall_demo,
 )
 
 router = APIRouter(prefix="/api/scenarios", tags=["Operation Doomfall Scenarios"])
@@ -44,6 +46,31 @@ def reset_scenario(
     op = get_optional_operator(request)
     actor = str(op["sub"]) if op else "DEMO-CTRL"
     result = activate_scenario(db, DEFAULT_SCENARIO, actor=actor)
+    return ScenarioActivateResponse(**result)
+
+
+@router.post("/doomfall-demo/init", response_model=ScenarioActivateResponse)
+def init_doomfall_demo_endpoint(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ScenarioActivateResponse:
+    rate_limiter.check(f"scenario:{client_ip(request)}", limit=30, window_seconds=60)
+    op = get_optional_operator(request)
+    actor = str(op["sub"]) if op else "DOOMFALL-DEMO"
+    result = init_doomfall_demo(db, actor=actor)
+    return ScenarioActivateResponse(**result)
+
+
+@router.post("/doomfall-demo/reset", response_model=ScenarioActivateResponse)
+def reset_doomfall_demo_endpoint(
+    request: Request,
+    restore_scenario: str = Query(default=DEFAULT_SCENARIO),
+    db: Session = Depends(get_db),
+) -> ScenarioActivateResponse:
+    rate_limiter.check(f"scenario:{client_ip(request)}", limit=30, window_seconds=60)
+    op = get_optional_operator(request)
+    actor = str(op["sub"]) if op else "DOOMFALL-DEMO"
+    result = reset_doomfall_demo(db, restore_scenario=restore_scenario.upper(), actor=actor)
     return ScenarioActivateResponse(**result)
 
 

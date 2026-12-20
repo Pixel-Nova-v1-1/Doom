@@ -100,6 +100,36 @@ export const havenApi = {
     }),
   resetScenario: () =>
     request<ScenarioActivateResponse>("/api/scenarios/reset", { method: "POST" }),
+  initDoomfallDemo: async () => {
+    try {
+      return await request<ScenarioActivateResponse>("/api/scenarios/doomfall-demo/init", {
+        method: "POST",
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return request<ScenarioActivateResponse>("/api/scenarios/COMBINED/activate", {
+          method: "POST",
+        });
+      }
+      throw err;
+    }
+  },
+  resetDoomfallDemo: async (restoreScenario = "INFRASTRUCTURE") => {
+    try {
+      return await request<ScenarioActivateResponse>(
+        `/api/scenarios/doomfall-demo/reset?restore_scenario=${encodeURIComponent(restoreScenario)}`,
+        { method: "POST" },
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return request<ScenarioActivateResponse>(
+          `/api/scenarios/${encodeURIComponent(restoreScenario)}/activate`,
+          { method: "POST" },
+        );
+      }
+      throw err;
+    }
+  },
 
   getZones: () => request<EvacuationZone[]>("/api/zones"),
   getCheckinPoint: (pointId: string) =>

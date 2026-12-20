@@ -212,41 +212,41 @@ function createShelterMarkerEl(status: string, isDest: boolean, label: string): 
 
   const color =
     status === "FULL" || status === "CLOSED"
-      ? "#c83d3d"
+      ? "#d94c4c"
       : status === "LIMITED"
-        ? "#d5a342"
+        ? "#d59b3e"
         : status === "STANDBY"
-          ? "#8b9692"
-          : "#22b383";
-  const ring = isDest ? "#d4ba83" : color;
+          ? "#7f9089"
+          : "#19d3a2";
+  const ring = isDest ? "#d4bc88" : color;
 
   const badge = document.createElement("div");
-  badge.style.width = isDest ? "28px" : "22px";
-  badge.style.height = isDest ? "28px" : "22px";
-  badge.style.background = "#071410";
-  badge.style.border = `2px solid ${ring}`;
-  badge.style.borderRadius = "3px";
+  badge.style.width = isDest ? "26px" : "20px";
+  badge.style.height = isDest ? "26px" : "20px";
+  badge.style.background = "#071511";
+  badge.style.border = `1.5px solid ${ring}`;
+  badge.style.borderRadius = "1px";
   badge.style.transform = "rotate(45deg)";
   badge.style.display = "flex";
   badge.style.alignItems = "center";
   badge.style.justifyContent = "center";
-  badge.style.boxShadow = "0 4px 14px rgba(0,0,0,0.65)";
+  badge.style.boxShadow = "0 4px 12px rgba(0,0,0,0.65)";
 
   const core = document.createElement("div");
-  core.style.width = isDest ? "9px" : "7px";
-  core.style.height = isDest ? "9px" : "7px";
+  core.style.width = isDest ? "8px" : "6px";
+  core.style.height = isDest ? "8px" : "6px";
   core.style.background = color;
   badge.appendChild(core);
 
   const stem = document.createElement("div");
-  stem.style.width = "1.5px";
-  stem.style.height = isDest ? "24px" : "16px";
-  stem.style.background = `linear-gradient(to bottom, ${ring}, rgba(8,11,10,0.1))`;
+  stem.style.width = "1px";
+  stem.style.height = isDest ? "22px" : "15px";
+  stem.style.background = `linear-gradient(to bottom, ${ring}, rgba(8,11,10,0.08))`;
   stem.style.margin = "0 auto";
 
   const anchorDot = document.createElement("div");
-  anchorDot.style.width = "6px";
-  anchorDot.style.height = "6px";
+  anchorDot.style.width = "5px";
+  anchorDot.style.height = "5px";
   anchorDot.style.borderRadius = "50%";
   anchorDot.style.background = color;
   anchorDot.style.border = "1px solid #080b0a";
@@ -262,21 +262,21 @@ function createRescueBeaconEl(severity: string, label: string): HTMLElement {
   const el = document.createElement("div");
   el.setAttribute("aria-label", label);
   el.className = "haven-sos-marker";
-  const col = severity === "CRITICAL" ? "#e86868" : "#e8be66";
-  el.style.width = "20px";
-  el.style.height = "20px";
-  el.style.borderRadius = "50%";
-  el.style.background = "rgba(200,61,61,0.28)";
-  el.style.border = `2px solid ${col}`;
+  const col = severity === "CRITICAL" ? "#d94c4c" : "#d59b3e";
+  el.style.width = "18px";
+  el.style.height = "18px";
+  el.style.borderRadius = "1px";
+  el.style.transform = "rotate(45deg)";
+  el.style.background = "rgba(217,76,76,0.22)";
+  el.style.border = `1.5px solid ${col}`;
   el.style.display = "flex";
   el.style.alignItems = "center";
   el.style.justifyContent = "center";
   el.style.cursor = "pointer";
 
   const inner = document.createElement("div");
-  inner.style.width = "6px";
-  inner.style.height = "6px";
-  inner.style.borderRadius = "50%";
+  inner.style.width = "5px";
+  inner.style.height = "5px";
   inner.style.background = col;
   el.appendChild(inner);
   return el;
@@ -284,13 +284,21 @@ function createRescueBeaconEl(severity: string, label: string): HTMLElement {
 
 function createOriginMarkerEl(): HTMLElement {
   const el = document.createElement("div");
-  el.style.width = "16px";
-  el.style.height = "16px";
-  el.style.borderRadius = "50%";
-  el.style.background = "#d4ba83";
-  el.style.border = "3px solid #080b0a";
-  el.style.boxShadow = "0 0 0 2px rgba(212,186,131,0.75)";
+  el.style.width = "14px";
+  el.style.height = "14px";
+  el.style.borderRadius = "1px";
+  el.style.transform = "rotate(45deg)";
+  el.style.background = "#19d3a2";
+  el.style.border = "2px solid #080b0a";
+  el.style.boxShadow = "0 0 0 1.5px rgba(25,211,162,0.72)";
   return el;
+}
+
+function formatMapScale(lat: number, zoom: number): string {
+  const metersPerPx = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+  const barMeters = metersPerPx * 44;
+  if (barMeters >= 1000) return `${(barMeters / 1000).toFixed(1)} km`;
+  return `${Math.max(10, Math.round(barMeters / 10) * 10)} m`;
 }
 
 function retuneBaseStyle(map: maplibregl.Map): void {
@@ -301,49 +309,61 @@ function retuneBaseStyle(map: maplibregl.Map): void {
     const id = layer.id;
     try {
       if (layer.type === "background") {
-        map.setPaintProperty(id, "background-color", "#080d0c");
+        map.setPaintProperty(id, "background-color", "#080b0a");
       } else if (id === "water" && layer.type === "fill") {
-        map.setPaintProperty(id, "fill-color", "#07211d");
+        map.setPaintProperty(id, "fill-color", "#061614");
       } else if (id === "waterway" && layer.type === "line") {
-        map.setPaintProperty(id, "line-color", "#0c352d");
-      } else if (id.includes("park") && layer.type === "fill") {
-        map.setPaintProperty(id, "fill-color", "#0d291f");
-      } else if (id === "highway_motorway_inner" && layer.type === "line") {
-        map.setPaintProperty(id, "line-color", "#6e877e");
-      } else if (id === "highway_major_inner" && layer.type === "line") {
-        map.setPaintProperty(id, "line-color", "#4a635a");
-      } else if (id === "highway_minor" && layer.type === "line") {
-        map.setPaintProperty(id, "line-color", "#2c3d37");
+        map.setPaintProperty(id, "line-color", "#0c2b25");
+      } else if ((id.includes("park") || id.includes("landcover") || id.includes("landuse")) && layer.type === "fill") {
+        map.setPaintProperty(id, "fill-color", "#091713");
+      } else if (layer.type === "line" && id.includes("casing") && id.includes("highway")) {
+        // Suppress bright road casings for crisp blueprint road hierarchy
+        map.setPaintProperty(id, "line-color", "#060a09");
+        map.setPaintProperty(id, "line-opacity", 0.45);
+      } else if (layer.type === "line" && (id.includes("motorway") || id.includes("trunk"))) {
+        map.setPaintProperty(id, "line-color", "#4e7066");
+      } else if (layer.type === "line" && (id.includes("highway_major") || id.includes("primary") || id.includes("secondary"))) {
+        map.setPaintProperty(id, "line-color", "#263d36");
+      } else if (layer.type === "line" && (id.includes("highway_minor") || id.includes("service") || id.includes("path") || id.includes("rail"))) {
+        map.setPaintProperty(id, "line-color", "#14241f");
+        map.setLayerZoomRange(id, 13.0, 22);
       } else if (id === "building" && layer.type === "fill") {
-        map.setPaintProperty(id, "fill-color", "#13241f");
-      } else if (layer.type === "symbol" && (id.includes("ferry") || id.includes("transit") || id.includes("poi"))) {
-        // Remove competing ferry / POI clutter
+        map.setPaintProperty(id, "fill-color", "#0e1d18");
+      } else if (
+        layer.type === "symbol" &&
+        (id.includes("ferry") || id.includes("transit") || id.includes("poi") || id.includes("aeroway"))
+      ) {
+        // Eliminate competing POI / ferry / transit label clutter
         map.setLayoutProperty(id, "visibility", "none");
       } else if (layer.type === "symbol" && id === "highway_name_other") {
-        // Show local street names only at high zoom with restrained opacity
-        map.setLayerZoomRange(id, 13.8, 22);
-        map.setPaintProperty(id, "text-color", "#9eada8");
+        // Building zoom (>= 14.5): detailed local street names only
+        map.setLayerZoomRange(id, 14.5, 22);
+        map.setPaintProperty(id, "text-color", "#8ca098");
         map.setPaintProperty(id, "text-opacity", 0.72);
         map.setPaintProperty(id, "text-halo-color", "#060908");
         map.setPaintProperty(id, "text-halo-width", 1.8);
-      } else if (layer.type === "symbol" && id === "highway_name_motorway") {
-        map.setPaintProperty(id, "text-color", "#c3cfcb");
-        map.setPaintProperty(id, "text-opacity", 0.85);
-        map.setPaintProperty(id, "text-halo-color", "#060908");
-        map.setPaintProperty(id, "text-halo-width", 1.8);
-      } else if (layer.type === "symbol" && id.includes("place_suburb")) {
-        map.setLayerZoomRange(id, 11.8, 22);
-        map.setPaintProperty(id, "text-color", "#c9d4d0");
+      } else if (layer.type === "symbol" && (id === "highway_name_motorway" || id.includes("shield"))) {
+        // City & neighborhood zoom: major highways
+        map.setLayerZoomRange(id, 10.5, 22);
+        map.setPaintProperty(id, "text-color", "#aab8b2");
         map.setPaintProperty(id, "text-opacity", 0.82);
         map.setPaintProperty(id, "text-halo-color", "#060908");
         map.setPaintProperty(id, "text-halo-width", 1.8);
-      } else if (layer.type === "symbol" && id.includes("place")) {
-        map.setPaintProperty(id, "text-color", "#dce5e2");
+      } else if (layer.type === "symbol" && (id.includes("place_suburb") || id.includes("place_neighbourhood") || id.includes("place_quarter"))) {
+        // Neighborhood zoom (>= 12.2): relevant neighborhoods
+        map.setLayerZoomRange(id, 12.2, 22);
+        map.setPaintProperty(id, "text-color", "#b8c7c1");
+        map.setPaintProperty(id, "text-opacity", 0.8);
         map.setPaintProperty(id, "text-halo-color", "#060908");
         map.setPaintProperty(id, "text-halo-width", 1.8);
+      } else if (layer.type === "symbol" && id.includes("place")) {
+        // City zoom: major districts / cities
+        map.setPaintProperty(id, "text-color", "#dbe5e1");
+        map.setPaintProperty(id, "text-halo-color", "#060908");
+        map.setPaintProperty(id, "text-halo-width", 2.0);
       } else if (layer.type === "symbol" && id.includes("water_name")) {
-        map.setPaintProperty(id, "text-color", "#5f8c86");
-        map.setPaintProperty(id, "text-opacity", 0.7);
+        map.setPaintProperty(id, "text-color", "#457470");
+        map.setPaintProperty(id, "text-opacity", 0.65);
       }
     } catch {
       // Ignore unsupported paint properties
@@ -474,9 +494,9 @@ export function MapLibre3DCanvas({
       try {
         map.setLight({
           anchor: "viewport",
-          color: "#f2e7cc",
-          intensity: 0.65,
-          position: [1.5, 200, 38],
+          color: "#d6ece5",
+          intensity: 0.58,
+          position: [1.4, 210, 42],
         });
       } catch {
         // optional
@@ -484,10 +504,10 @@ export function MapLibre3DCanvas({
 
       try {
         map.setSky({
-          "sky-color": "#061b15",
-          "horizon-color": "#0c2b22",
+          "sky-color": "#05120f",
+          "horizon-color": "#09211b",
           "fog-color": "#080b0a",
-          "atmosphere-blend": 0.42,
+          "atmosphere-blend": 0.38,
         });
       } catch {
         // optional
@@ -531,8 +551,31 @@ export function MapLibre3DCanvas({
         firstRoad,
       );
 
-      // Detailed 3D Extruded Buildings (brighter architectural silver-slate crowns!)
+      // Architectural Digital Twin 3D Buildings (dark slate-emerald gradient + subtle wireframe footprints)
       if (map.getSource("openmaptiles")) {
+        map.addLayer(
+          {
+            id: "haven-3d-building-wireframe",
+            source: "openmaptiles",
+            "source-layer": "building",
+            type: "line",
+            minzoom: 12.8,
+            paint: {
+              "line-color": "#19d3a2",
+              "line-width": 0.7,
+              "line-opacity": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                12.8, 0.0,
+                14.0, 0.14,
+                16.0, 0.24,
+              ],
+            },
+          },
+          firstLabel,
+        );
+
         map.addLayer(
           {
             id: "haven-3d-buildings",
@@ -546,12 +589,12 @@ export function MapLibre3DCanvas({
                 "interpolate",
                 ["linear"],
                 ["coalesce", ["get", "render_height"], 10],
-                0, "#152b24",
-                14, "#1e3a32",
-                32, "#2f4d44",
-                70, "#4c635d",
-                130, "#758884",
-                220, "#a8b6b3",
+                0, "#0b1613",
+                14, "#10211c",
+                34, "#173029",
+                75, "#214239",
+                135, "#2e584c",
+                220, "#3e7062",
               ],
               "fill-extrusion-height": [
                 "interpolate",
@@ -568,7 +611,7 @@ export function MapLibre3DCanvas({
         );
       }
 
-      // Dynamic GeoJSON overlay sources (including real OSM 3D buildings classified for Earthquake damage!)
+      // Dynamic GeoJSON overlay sources (selective affected buildings only — no multicolored city blocks)
       const emptyFc = { type: "FeatureCollection" as const, features: [] };
       map.addSource("haven-safe-zones", { type: "geojson", data: emptyFc });
       map.addSource("haven-population", { type: "geojson", data: emptyFc });
@@ -581,7 +624,7 @@ export function MapLibre3DCanvas({
       map.addSource("haven-rejected-routes", { type: "geojson", data: emptyFc });
       map.addSource("haven-routes", { type: "geojson", data: emptyFc });
 
-      // Classified Earthquake 3D buildings extracted directly from loaded OpenFreeMap building tiles
+      // Selective affected 3D buildings inside active hazards (replaces colorful block rendering)
       map.addLayer(
         {
           id: "haven-quake-buildings-layer",
@@ -592,14 +635,36 @@ export function MapLibre3DCanvas({
             "fill-extrusion-color": [
               "match",
               ["get", "damage_class"],
-              "SEVERE", "#c83d3d",
-              "MODERATE", "#e0712c",
-              "MINOR", "#e0b341",
-              "#229975",
+              "SEVERE", "#8f2c2c",
+              "MODERATE", "#805926",
+              "INUNDATED", "#185a87",
+              "FIRE_RISK", "#8c5123",
+              "#162d26",
             ],
             "fill-extrusion-height": ["coalesce", ["get", "height"], 14],
             "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
-            "fill-extrusion-opacity": 0.94,
+            "fill-extrusion-opacity": 0.86,
+          },
+        },
+        firstLabel,
+      );
+      map.addLayer(
+        {
+          id: "haven-quake-buildings-outline",
+          type: "line",
+          source: "haven-quake-buildings-src",
+          paint: {
+            "line-color": [
+              "match",
+              ["get", "damage_class"],
+              "SEVERE", "#d94c4c",
+              "MODERATE", "#d59b3e",
+              "INUNDATED", "#6ec4f7",
+              "FIRE_RISK", "#d97336",
+              "#19d3a2",
+            ],
+            "line-width": 1.1,
+            "line-opacity": 0.72,
           },
         },
         firstLabel,
@@ -612,31 +677,31 @@ export function MapLibre3DCanvas({
         source: "haven-population",
         paint: {
           "fill-color": "#b69a62",
-          "fill-opacity": ["match", ["get", "density_level"], "HIGH", 0.22, "MEDIUM", 0.14, 0.08],
+          "fill-opacity": ["match", ["get", "density_level"], "HIGH", 0.16, "MEDIUM", 0.1, 0.06],
         },
       }, firstLabel);
       map.addLayer({
         id: "haven-population-line",
         type: "line",
         source: "haven-population",
-        paint: { "line-color": "#b69a62", "line-width": 1, "line-dasharray": [4, 4], "line-opacity": 0.5 },
+        paint: { "line-color": "#b69a62", "line-width": 1, "line-dasharray": [4, 4], "line-opacity": 0.45 },
       }, firstLabel);
 
-      // Safe Zones
+      // Safe Zones (Blueprint Green interior + Holographic Emerald perimeter)
       map.addLayer({
         id: "haven-safe-fill",
         type: "fill",
         source: "haven-safe-zones",
-        paint: { "fill-color": "#063d2e", "fill-opacity": 0.34 },
+        paint: { "fill-color": "#0c3b30", "fill-opacity": 0.28 },
       }, firstLabel);
       map.addLayer({
         id: "haven-safe-line",
         type: "line",
         source: "haven-safe-zones",
-        paint: { "line-color": "#22b383", "line-width": 2, "line-dasharray": [6, 4], "line-opacity": 0.9 },
+        paint: { "line-color": "#19d3a2", "line-width": 1.6, "line-dasharray": [6, 4], "line-opacity": 0.86 },
       }, firstLabel);
 
-      // Selected 3D building highlight source & gold architectural outline
+      // Selected 3D building highlight — Holographic Emerald outline + translucent holographic prism
       map.addSource("haven-selected-building-src", { type: "geojson", data: emptyFc });
       map.addLayer(
         {
@@ -644,25 +709,38 @@ export function MapLibre3DCanvas({
           type: "fill-extrusion",
           source: "haven-selected-building-src",
           paint: {
-            "fill-extrusion-color": "#d4ba83",
+            "fill-extrusion-color": "#19d3a2",
             "fill-extrusion-height": ["coalesce", ["get", "height"], 18],
             "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
-            "fill-extrusion-opacity": 0.65,
+            "fill-extrusion-opacity": 0.32,
+          },
+        },
+        firstLabel,
+      );
+      map.addLayer(
+        {
+          id: "haven-selected-building-outline",
+          type: "line",
+          source: "haven-selected-building-src",
+          paint: {
+            "line-color": "#19d3a2",
+            "line-width": 2.4,
+            "line-opacity": 0.96,
           },
         },
         firstLabel,
       );
 
-      // INFRASTRUCTURE hazards — refined low-opacity containment footprint + sharp perimeter curtain
+      // INFRASTRUCTURE hazards — restrained low-opacity containment footprint + sharp perimeter
       map.addLayer({
         id: "haven-infra-extrusion",
         type: "fill-extrusion",
         source: "haven-infra-hazards",
         paint: {
-          "fill-extrusion-color": ["match", ["get", "severity"], "CRITICAL", "#c83d3d", "HIGH", "#d5a342", "#b69a62"],
-          "fill-extrusion-height": ["match", ["get", "severity"], "CRITICAL", 44, "HIGH", 28, 18],
+          "fill-extrusion-color": ["match", ["get", "severity"], "CRITICAL", "#d94c4c", "HIGH", "#d59b3e", "#b69a62"],
+          "fill-extrusion-height": ["match", ["get", "severity"], "CRITICAL", 36, "HIGH", 24, 16],
           "fill-extrusion-base": 0,
-          "fill-extrusion-opacity": 0.11,
+          "fill-extrusion-opacity": 0.08,
         },
       }, firstLabel);
       map.addLayer({
@@ -670,8 +748,8 @@ export function MapLibre3DCanvas({
         type: "fill",
         source: "haven-infra-hazards",
         paint: {
-          "fill-color": ["match", ["get", "severity"], "CRITICAL", "#c83d3d", "HIGH", "#d5a342", "#b69a62"],
-          "fill-opacity": 0.09,
+          "fill-color": ["match", ["get", "severity"], "CRITICAL", "#d94c4c", "HIGH", "#d59b3e", "#b69a62"],
+          "fill-opacity": 0.08,
         },
       }, firstLabel);
       map.addLayer({
@@ -679,102 +757,108 @@ export function MapLibre3DCanvas({
         type: "line",
         source: "haven-infra-hazards",
         paint: {
-          "line-color": ["match", ["get", "severity"], "CRITICAL", "#e86b6b", "#e8be66"],
-          "line-width": 2.2,
+          "line-color": ["match", ["get", "severity"], "CRITICAL", "#d94c4c", "#d59b3e"],
+          "line-width": 2.0,
           "line-opacity": 0.88,
         },
       }, firstLabel);
 
-      // TSUNAMI inundation water sheet (crisp translucent azure so submerged streets remain visible!)
+      // TSUNAMI inundation water sheet (translucent Water Blue #258ED0 + holographic wavefronts)
       map.addLayer({
         id: "haven-tsunami-water",
         type: "fill-extrusion",
         source: "haven-tsunami-zones",
         paint: {
-          "fill-extrusion-color": "#1380c4",
-          "fill-extrusion-height": 11,
+          "fill-extrusion-color": "#258ed0",
+          "fill-extrusion-height": 9,
           "fill-extrusion-base": 0,
-          "fill-extrusion-opacity": 0.34,
+          "fill-extrusion-opacity": 0.25,
         },
       }, firstLabel);
       map.addLayer({
         id: "haven-tsunami-base",
         type: "fill",
         source: "haven-tsunami-zones",
-        paint: { "fill-color": "#2b9ad6", "fill-opacity": 0.2 },
+        paint: { "fill-color": "#258ed0", "fill-opacity": 0.16 },
+      }, firstLabel);
+      map.addLayer({
+        id: "haven-tsunami-boundary-glow",
+        type: "line",
+        source: "haven-tsunami-zones",
+        paint: { "line-color": "#258ed0", "line-width": 6, "line-blur": 4, "line-opacity": 0.45 },
       }, firstLabel);
       map.addLayer({
         id: "haven-tsunami-boundary",
         type: "line",
         source: "haven-tsunami-zones",
-        paint: { "line-color": "#67cbff", "line-width": 2.5, "line-opacity": 0.92 },
+        paint: { "line-color": "#6ec4f7", "line-width": 2.0, "line-opacity": 0.92 },
       }, firstLabel);
       map.addLayer({
         id: "haven-tsunami-waves-layer",
         type: "line",
         source: "haven-tsunami-waves",
         paint: {
-          "line-color": "#9be7ff",
-          "line-width": 2.5,
-          "line-blur": 1.2,
-          "line-opacity": ["coalesce", ["get", "opacity"], 0.65],
+          "line-color": "#8ee0ff",
+          "line-width": 2.0,
+          "line-blur": 1.0,
+          "line-opacity": ["coalesce", ["get", "opacity"], 0.62],
         },
       }, firstLabel);
 
-      // EARTHQUAKE hazard zones (amber/red fault footprint + dashed boundary)
+      // EARTHQUAKE hazard zones (transparent Hazard Red boundary + dashed seismic perimeter)
       map.addLayer({
         id: "haven-quake-fill",
         type: "fill",
         source: "haven-quake-zones",
-        paint: { "fill-color": "#d5a342", "fill-opacity": 0.16 },
+        paint: { "fill-color": "#d94c4c", "fill-opacity": 0.09 },
       }, firstLabel);
       map.addLayer({
         id: "haven-quake-outline",
         type: "line",
         source: "haven-quake-zones",
         paint: {
-          "line-color": ["match", ["get", "severity"], "CRITICAL", "#e86868", "#e8be66"],
-          "line-width": 2.6,
+          "line-color": ["match", ["get", "severity"], "CRITICAL", "#d94c4c", "#d59b3e"],
+          "line-width": 2.2,
           "line-dasharray": [5, 3],
-          "line-opacity": 0.94,
+          "line-opacity": 0.92,
         },
       }, firstLabel);
 
-      // WILDFIRE ember perimeter (smoky scar + glowing orange-amber firefront)
+      // WILDFIRE restrained amber/orange perimeter + smoky low-opacity interior
       map.addLayer({
         id: "haven-wildfire-fill",
         type: "fill",
         source: "haven-wildfire-zones",
-        paint: { "fill-color": "#4f1a10", "fill-opacity": 0.44 },
+        paint: { "fill-color": "#3d180e", "fill-opacity": 0.24 },
       }, firstLabel);
       map.addLayer({
         id: "haven-wildfire-glow",
         type: "line",
         source: "haven-wildfire-zones",
-        paint: { "line-color": "#d95324", "line-width": 8, "line-blur": 5, "line-opacity": 0.72 },
+        paint: { "line-color": "#d97336", "line-width": 5.5, "line-blur": 3.5, "line-opacity": 0.55 },
       }, firstLabel);
       map.addLayer({
         id: "haven-wildfire-core",
         type: "line",
         source: "haven-wildfire-zones",
-        paint: { "line-color": "#f5b041", "line-width": 2.2, "line-opacity": 0.96 },
+        paint: { "line-color": "#d59b3e", "line-width": 1.8, "line-opacity": 0.94 },
       }, firstLabel);
 
-      // Rejected Unsafe Routes (optional dashed crimson explanation line — NOT recommended!)
+      // Rejected Unsafe Routes (dashed Hazard Red explanation line — NOT recommended)
       map.addLayer({
         id: "haven-rejected-routes-layer",
         type: "line",
         source: "haven-rejected-routes",
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
-          "line-color": "#e86868",
-          "line-width": 3.4,
+          "line-color": "#d94c4c",
+          "line-width": 3.0,
           "line-dasharray": [4, 4],
-          "line-opacity": 0.78,
+          "line-opacity": 0.82,
         },
       });
 
-      // Valid Clear Evacuation Routes (casing + solid emerald + animated white flow!)
+      // Valid Clear Evacuation Routes (obsidian casing + Holographic Emerald + subtle flow)
       map.addLayer({
         id: "haven-routes-casing",
         type: "line",
@@ -782,7 +866,7 @@ export function MapLibre3DCanvas({
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
           "line-color": "#060a09",
-          "line-width": ["case", ["get", "selected"], 10, 6],
+          "line-width": ["case", ["get", "selected"], 9, 5.5],
           "line-opacity": 0.88,
         },
       });
@@ -792,9 +876,9 @@ export function MapLibre3DCanvas({
         source: "haven-routes",
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
-          "line-color": ["case", ["get", "selected"], "#22b383", "#b69a62"],
-          "line-width": ["case", ["get", "selected"], 5.2, 3.2],
-          "line-opacity": ["case", ["get", "selected"], 0.96, 0.65],
+          "line-color": ["case", ["get", "selected"], "#19d3a2", "#b69a62"],
+          "line-width": ["case", ["get", "selected"], 4.6, 2.8],
+          "line-opacity": ["case", ["get", "selected"], 0.95, 0.65],
         },
       });
       map.addLayer({
@@ -804,10 +888,10 @@ export function MapLibre3DCanvas({
         filter: ["==", ["get", "selected"], true],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
-          "line-color": "#e9eeec",
-          "line-width": 2.3,
+          "line-color": "#e8efec",
+          "line-width": 2.0,
           "line-dasharray": [0, 3, 2, 3],
-          "line-opacity": 0.92,
+          "line-opacity": 0.9,
         },
       });
 
@@ -868,18 +952,45 @@ export function MapLibre3DCanvas({
         const levels = props.levels ?? props["building:levels"] ?? null;
         const { lng, lat } = e.lngLat;
 
-        // Highlight selected building footprint in muted gold
+        // Highlight ONLY the clicked single building polygon in Holographic Emerald (split MultiPolygon tiles)
         if (feat.geometry && (feat.geometry.type === "Polygon" || feat.geometry.type === "MultiPolygon")) {
-          (map.getSource("haven-selected-building-src") as GeoJSONSource | undefined)?.setData({
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                properties: { height: height + 0.9, min_height: minHeight },
-                geometry: feat.geometry,
-              },
-            ],
-          } as unknown as Parameters<GeoJSONSource["setData"]>[0]);
+          let targetGeom: { type: "Polygon"; coordinates: number[][][] } | null = null;
+          if (feat.geometry.type === "Polygon") {
+            targetGeom = { type: "Polygon", coordinates: feat.geometry.coordinates as number[][][] };
+          } else {
+            const polys = feat.geometry.coordinates as number[][][][];
+            const containing = polys.find((p) => p[0] && pointInRing(lng, lat, p[0]));
+            if (containing) {
+              targetGeom = { type: "Polygon", coordinates: containing };
+            } else if (polys.length > 0) {
+              // Fallback to nearest polygon ring centroid
+              let best = polys[0];
+              let bestDist = Infinity;
+              for (const p of polys) {
+                const ring = p[0];
+                if (!ring || ring.length === 0) continue;
+                let cx = 0, cy = 0;
+                for (const pt of ring) { cx += pt[0]; cy += pt[1]; }
+                cx /= ring.length;
+                cy /= ring.length;
+                const d = (cx - lng) ** 2 + (cy - lat) ** 2;
+                if (d < bestDist) { bestDist = d; best = p; }
+              }
+              targetGeom = { type: "Polygon", coordinates: best };
+            }
+          }
+          if (targetGeom) {
+            (map.getSource("haven-selected-building-src") as GeoJSONSource | undefined)?.setData({
+              type: "FeatureCollection",
+              features: [
+                {
+                  type: "Feature",
+                  properties: { height: height + 0.9, min_height: minHeight },
+                  geometry: targetGeom,
+                },
+              ],
+            } as unknown as Parameters<GeoJSONSource["setData"]>[0]);
+          }
         }
 
         const matchingInc = incidentsRef.current.find((inc) => {
@@ -943,7 +1054,14 @@ export function MapLibre3DCanvas({
       map.triggerRepaint();
     });
 
-    const ro = new ResizeObserver(() => map.resize());
+    const ro = new ResizeObserver(() => {
+      requestAnimationFrame(() => {
+        if (mapRef.current) {
+          mapRef.current.resize();
+          mapRef.current.triggerRepaint();
+        }
+      });
+    });
     ro.observe(containerRef.current);
 
     const onFsChange = () => setIsFullscreen(document.fullscreenElement === wrapperRef.current);
@@ -984,7 +1102,11 @@ export function MapLibre3DCanvas({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current || !map.getLayer("haven-3d-buildings")) return;
-    map.setLayoutProperty("haven-3d-buildings", "visibility", buildingsEnabled && is3D ? "visible" : "none");
+    const vis = buildingsEnabled && is3D ? "visible" : "none";
+    map.setLayoutProperty("haven-3d-buildings", "visibility", vis);
+    if (map.getLayer("haven-3d-building-wireframe")) {
+      map.setLayoutProperty("haven-3d-building-wireframe", "visibility", vis);
+    }
     if (map.getLayer("building")) {
       map.setLayoutProperty("building", "visibility", buildingsEnabled && is3D ? "none" : "visible");
     }
@@ -1027,12 +1149,16 @@ export function MapLibre3DCanvas({
       (map.getSource("haven-quake-zones") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: quake });
       (map.getSource("haven-wildfire-zones") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: wildfire });
 
-      // Rebuild real OSM 3D building damage overlay for active Earthquake polygons
-      const rebuildQuakeBuildings = () => {
+      // Selective OSM 3D affected-building highlight ONLY for hazard-impacted structures (never colorful blocks)
+      const rebuildAffectedBuildings = () => {
         const qSrc = map.getSource("haven-quake-buildings-src") as GeoJSONSource | undefined;
         if (!qSrc) return;
-        const quakeList = layers.incidents ? incidentsRef.current.filter((i) => i.hazard_type === "EARTHQUAKE") : [];
-        if (quakeList.length === 0 || !buildingsEnabled || !is3D) {
+        const activeHazardZones = layers.incidents
+          ? incidentsRef.current.filter(
+              (i) => i.hazard_type === "EARTHQUAKE" || i.hazard_type === "TSUNAMI" || i.hazard_type === "WILDFIRE",
+            )
+          : [];
+        if (activeHazardZones.length === 0 || !buildingsEnabled || !is3D) {
           qSrc.setData({ type: "FeatureCollection", features: [] });
           return;
         }
@@ -1052,17 +1178,26 @@ export function MapLibre3DCanvas({
               : (g.coordinates as number[][][][])[0]?.[0]?.[0];
           if (!firstPt || firstPt.length < 2) continue;
           const [lon, lat] = firstPt;
-          const inside = quakeList.some((q) => {
-            const ring = q.polygon?.coordinates?.[0];
+          const matchedHazard = activeHazardZones.find((z) => {
+            const ring = z.polygon?.coordinates?.[0];
             return ring ? pointInRing(lon, lat, ring) : false;
           });
-          if (!inside) continue;
+          if (!matchedHazard) continue;
           const dedupKey = `${Math.round(lon * 20000)}:${Math.round(lat * 20000)}`;
           if (seen.has(dedupKey)) continue;
           seen.add(dedupKey);
           const hash = Math.abs(Math.round(lon * 100000) + Math.round(lat * 100000)) % 10;
-          const dmg =
-            hash < 2 ? "SEVERE" : hash < 4 ? "MODERATE" : hash < 7 ? "MINOR" : "INTACT";
+          let dmg: string | null = null;
+          if (matchedHazard.hazard_type === "EARTHQUAKE") {
+            // Highlight ONLY severe & moderate structural impacts; keep intact/minor dark architectural
+            if (hash < 2) dmg = "SEVERE";
+            else if (hash < 4) dmg = "MODERATE";
+          } else if (matchedHazard.hazard_type === "TSUNAMI") {
+            if (hash < 4) dmg = "INUNDATED";
+          } else if (matchedHazard.hazard_type === "WILDFIRE") {
+            if (hash < 3) dmg = "FIRE_RISK";
+          }
+          if (!dmg) continue;
           const props = f.properties ?? {};
           outFeats.push({
             type: "Feature",
@@ -1073,15 +1208,15 @@ export function MapLibre3DCanvas({
             },
             geometry: { type: g.type, coordinates: g.coordinates },
           });
-          if (outFeats.length >= 1600) break;
+          if (outFeats.length >= 900) break;
         }
         qSrc.setData({ type: "FeatureCollection", features: outFeats as unknown as FeatureItem[] });
       };
 
-      rebuildQuakeBuildings();
+      rebuildAffectedBuildings();
       if (quakeIdleRef.current) map.off("idle", quakeIdleRef.current);
-      quakeIdleRef.current = rebuildQuakeBuildings;
-      map.on("idle", rebuildQuakeBuildings);
+      quakeIdleRef.current = rebuildAffectedBuildings;
+      map.on("idle", rebuildAffectedBuildings);
 
       // Safe zones & population
       (map.getSource("haven-safe-zones") as GeoJSONSource | undefined)?.setData({
@@ -1131,7 +1266,7 @@ export function MapLibre3DCanvas({
             : [],
       });
 
-      if (layers.routes && (routes.length > 0 || (showRejectedRoutes && rejectedRoutes.length > 0))) {
+      if (!focusTarget && layers.routes && (routes.length > 0 || (showRejectedRoutes && rejectedRoutes.length > 0))) {
         const focusList = routes.length > 0 ? routes : rejectedRoutes;
         const target = focusList.find((r) => r.id === selectedRouteId) || focusList[0];
         if (target && target.geometry.coordinates.length > 1) {
@@ -1294,7 +1429,7 @@ export function MapLibre3DCanvas({
       .addTo(map);
   }, [originPin]);
 
-  // Fly to focus target
+  // Fly to focus target (smooth cinematic transition for Operation Doomfall & inspection)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusTarget) return;
@@ -1303,7 +1438,8 @@ export function MapLibre3DCanvas({
       zoom: focusTarget.zoom ?? 13.8,
       pitch: focusTarget.pitch ?? (is3D ? 60 : 0),
       ...(focusTarget.bearing !== undefined ? { bearing: focusTarget.bearing } : {}),
-      duration: 850,
+      duration: 1400,
+      essential: true,
     });
   }, [focusTarget, is3D]);
 
@@ -1334,6 +1470,12 @@ export function MapLibre3DCanvas({
   return (
     <div ref={wrapperRef} className="map3d-root">
       <div ref={containerRef} className="map3d-canvas" aria-label="Interactive 3D geospatial crisis map" />
+
+      {/* Subtle architectural blueprint corner registration reticles (perimeter only) */}
+      <span className="map-bp-reticle tl" aria-hidden="true" />
+      <span className="map-bp-reticle tr" aria-hidden="true" />
+      <span className="map-bp-reticle bl" aria-hidden="true" />
+      <span className="map-bp-reticle br" aria-hidden="true" />
 
       {terrainNotice && (
         <div className="map3d-fallback-banner" role="status">
@@ -1398,12 +1540,19 @@ export function MapLibre3DCanvas({
       </div>
 
       {showCameraReadout && (
-        <div className={`map3d-camera-readout ${readoutClass}`} aria-hidden="true">
+        <div
+          className={`map3d-camera-readout ${readoutClass} ${controlsShifted ? "compact" : ""}`}
+          aria-hidden="true"
+        >
           <span>{camReadout.lat.toFixed(4)}°N</span>
           <span>{Math.abs(camReadout.lon).toFixed(4)}°W</span>
           <span>Z{camReadout.zoom.toFixed(1)}</span>
-          <span>P{Math.round(camReadout.pitch)}°</span>
-          <span>B{Math.round(((camReadout.bearing % 360) + 360) % 360)}°</span>
+          <span className="cam-angle-meta">P{Math.round(camReadout.pitch)}°</span>
+          <span className="cam-angle-meta">B{Math.round(((camReadout.bearing % 360) + 360) % 360)}°</span>
+          <span className="bp-scale-bar">
+            <span className="bp-scale-rule" />
+            <span>{formatMapScale(camReadout.lat, camReadout.zoom)}</span>
+          </span>
         </div>
       )}
     </div>

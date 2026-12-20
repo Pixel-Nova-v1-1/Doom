@@ -1,0 +1,24 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /shelters/{shelterId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /incidents/{incidentId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /alerts/{alertId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /registrations/{registrationId} {
+      allow read, write: if false;
+    }
+    match /rescue_requests/{requestId} {
+      allow read, write: if false;
+    }
+  }
+}

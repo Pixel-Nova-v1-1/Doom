@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     AppState,
     DisasterIncident,
+    DisplacedRegistration,
     DispatchAllocation,
     EmergencyAlert,
     EvacuationRoute,
@@ -26,6 +27,8 @@ from app.models import (
     Shelter,
     SystemActivity,
 )
+
+DOOMFALL_DEMO_TAG = "[DOOMFALL-DEMO]"
 
 METERS_PER_DEG_LAT = 111_132.0
 
@@ -686,3 +689,47 @@ def activate_scenario(db: Session, scenario_key: str, actor: str = "DEMO-CMD") -
     except Exception:
         db.rollback()
         raise
+
+
+def cleanup_doomfall_demo_registrations(db: Session) -> int:
+    """Remove ONLY isolated [DOOMFALL-DEMO] registrations without touching unrelated records."""
+    stmt = delete(DisplacedRegistration).where(
+        DisplacedRegistration.origin_location.contains(DOOMFALL_DEMO_TAG)
+        | DisplacedRegistration.priority_needs.contains(DOOMFALL_DEMO_TAG)
+    )
+    res = db.execute(stmt)
+    return int(res.rowcount or 0)
+
+
+def init_doomfall_demo(db: Session, actor: str = "DOOMFALL-DEMO") -> dict[str, Any]:
+    """Idempotently initialize Operation Doomfall demonstration state (no duplicate records)."""
+    if db.in_transaction():
+        db.commit()
+    removed = cleanup_doomfall_demo_registrations(db)
+    db.commit()
+    result = activate_scenario(db, "COMBINED", actor=actor)
+    result["message"] = (
+        f"Operation Doomfall simulation initialized ({result['active_incidents_count']} hazard zones, "
+        f"cleaned {removed} prior demo registration(s))."
+    )
+    return result
+
+
+def reset_doomfall_demo(
+    db: Session,
+    *,
+    restore_scenario: str = DEFAULT_SCENARIO,
+    actor: str = "DOOMFALL-DEMO",
+) -> dict[str, Any]:
+    """Cleanly restore pre-demo scenario, shelter capacities, rescue inventory, and remove demo rows."""
+    target_key = restore_scenario if restore_scenario in SCENARIO_META else DEFAULT_SCENARIO
+    if db.in_transaction():
+        db.commit()
+    removed = cleanup_doomfall_demo_registrations(db)
+    db.commit()
+    result = activate_scenario(db, target_key, actor=actor)
+    result["message"] = (
+        f"Operation Doomfall reset complete. Restored '{result['name']}', released rescue inventory, "
+        f"and removed {removed} isolated demo registration(s)."
+    )
+    return result

@@ -81,6 +81,8 @@ export function CrisisMapPage({
   const [selection, setSelection] = useState<ContextualSelection>(null);
 
   const hasTsunami = incidents.some((i) => i.hazard_type === "TSUNAMI");
+  const hasQuake = incidents.some((i) => i.hazard_type === "EARTHQUAKE");
+  const hasWildfire = incidents.some((i) => i.hazard_type === "WILDFIRE");
   const openRescueCount = rescueRequests.filter((r) => r.status !== "COMPLETED" && r.status !== "CANCELLED").length;
 
   const sortedIncidents = useMemo(() => {
@@ -174,7 +176,7 @@ export function CrisisMapPage({
           onClick={() => setDrawerOpen(true)}
           aria-label="Open intelligence drawer"
         >
-          <PanelLeftOpen size={14} color="#b69a62" />
+          <PanelLeftOpen size={14} color="#19d3a2" />
           <span>Intelligence</span>
         </button>
       )}
@@ -247,18 +249,18 @@ export function CrisisMapPage({
               onClick={() => setLayersOpen((v) => !v)}
             >
               <span style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-                <Layers size={13} color="#b69a62" />
+                <Layers size={13} color="#19d3a2" />
                 Layers
               </span>
               {layersOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </button>
             {layersOpen && (
               <div className="drawer-section-content">
-                <LayerSwitchRow dotColor="#e86b6b" label="Disaster Hazards" count={incidents.length} checked={layers.incidents} onToggle={() => toggle("incidents")} />
-                <LayerSwitchRow dotColor="#22b383" label="Emergency Shelters" count={shelters.length} checked={layers.shelters} onToggle={() => toggle("shelters")} />
-                <LayerSwitchRow dotColor="#087a55" label="Safe Perimeters" count={safeZones.length} checked={layers.safeZones} onToggle={() => toggle("safeZones")} />
+                <LayerSwitchRow dotColor="#d94c4c" label="Disaster Hazards" count={incidents.length} checked={layers.incidents} onToggle={() => toggle("incidents")} />
+                <LayerSwitchRow dotColor="#19d3a2" label="Emergency Shelters" count={shelters.length} checked={layers.shelters} onToggle={() => toggle("shelters")} />
+                <LayerSwitchRow dotColor="#0c3b30" label="Safe Perimeters" count={safeZones.length} checked={layers.safeZones} onToggle={() => toggle("safeZones")} />
                 <LayerSwitchRow dotColor="#b69a62" label="Displaced Density" count={overlays.length} checked={layers.population} onToggle={() => toggle("population")} />
-                <LayerSwitchRow dotColor="#e8be66" label="Smart 911 Calls" count={openRescueCount} checked={Boolean(layers.rescueCalls)} onToggle={() => toggle("rescueCalls")} />
+                <LayerSwitchRow dotColor="#d59b3e" label="Smart 911 Calls" count={openRescueCount} checked={Boolean(layers.rescueCalls)} onToggle={() => toggle("rescueCalls")} />
               </div>
             )}
           </div>
@@ -318,23 +320,35 @@ export function CrisisMapPage({
         onOpenDispatch={() => navigate("/dispatch")}
       />
 
-      {/* Restrained Legend (shifts smoothly when contextual drawer opens) */}
-      <div className={`crisis-legend ${selection ? "shifted" : ""}`} aria-label="Map legend">
+      {/* Restrained Blueprint Legend (shifts smoothly when contextual drawer opens) */}
+      <div className={`crisis-legend bp-corner-ticks ${selection ? "shifted" : ""}`} aria-label="Map legend">
         <div className="legend-row">
-          <span className="legend-swatch round" style={{ background: "#22b383" }} />
-          <span>Shelter (operational)</span>
+          <span className="legend-swatch" style={{ background: "#19d3a2" }} />
+          <span>Shelter / Selected structure</span>
         </div>
         <div className="legend-row">
-          <span className="legend-swatch" style={{ background: "rgba(200,61,61,0.22)", border: "1.5px solid #e86b6b" }} />
-          <span>Hazard boundary (sim)</span>
+          <span className="legend-swatch" style={{ background: "rgba(217,76,76,0.18)", border: "1.5px solid #d94c4c" }} />
+          <span>Hazard perimeter (sim)</span>
         </div>
+        {hasQuake && (
+          <div className="legend-row">
+            <span className="legend-swatch" style={{ background: "#8f2c2c", border: "1px solid #d94c4c" }} />
+            <span>Affected structures (sim)</span>
+          </div>
+        )}
+        {hasWildfire && (
+          <div className="legend-row">
+            <span className="legend-swatch" style={{ background: "rgba(61,24,14,0.6)", border: "1.5px solid #d59b3e" }} />
+            <span>Wildfire exclusion (sim)</span>
+          </div>
+        )}
         <div className="legend-row">
-          <span className="legend-swatch round" style={{ background: "rgba(200,61,61,0.35)", border: "1.5px solid #e86b6b" }} />
+          <span className="legend-swatch" style={{ background: "rgba(217,76,76,0.28)", border: "1.5px solid #d94c4c", transform: "rotate(45deg)" }} />
           <span>Smart 911 request</span>
         </div>
         {hasTsunami && (
-          <div style={{ paddingTop: "4px", borderTop: "1px solid var(--border-subtle)" }}>
-            <div className="mono" style={{ fontSize: "9.5px", color: "#67cbff" }}>
+          <div style={{ paddingTop: "5px", borderTop: "1px solid var(--border-subtle)" }}>
+            <div className="mono" style={{ fontSize: "9.5px", color: "#6ec4f7" }}>
               Surge depth (simulated)
             </div>
             <div className="depth-ramp" />

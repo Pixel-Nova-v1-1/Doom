@@ -51,11 +51,11 @@ export function ContextualIntelDrawer({
         >
           <div className="drawer-header-clean">
             <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
-              {selection.kind === "shelter" && <Building2 size={14} color="#22b383" />}
-              {selection.kind === "incident" && <AlertTriangle size={14} color="#e86b6b" />}
-              {selection.kind === "building" && <Building2 size={14} color="#b69a62" />}
-              {selection.kind === "rescue" && <Siren size={14} color="#e86b6b" />}
-              <span className="mono" style={{ fontSize: "10.5px", color: "var(--color-gold-bright)" }}>
+              {selection.kind === "shelter" && <Building2 size={14} color="#19d3a2" />}
+              {selection.kind === "incident" && <AlertTriangle size={14} color="#d94c4c" />}
+              {selection.kind === "building" && <Building2 size={14} color="#19d3a2" />}
+              {selection.kind === "rescue" && <Siren size={14} color="#d94c4c" />}
+              <span className="mono" style={{ fontSize: "10.5px", color: "var(--color-holo)" }}>
                 {selection.kind === "shelter" && `${selection.data.id} · SHELTER`}
                 {selection.kind === "incident" && `${selection.data.code} · SIMULATED`}
                 {selection.kind === "building" && "OSM 3D STRUCTURE"}
@@ -93,7 +93,7 @@ export function ContextualIntelDrawer({
                 <div className="ctx-meta-grid">
                   <div className="ctx-meta-cell">
                     <span className="ctx-meta-label">Remaining</span>
-                    <span className="ctx-meta-val" style={{ color: selection.data.remaining_capacity === 0 ? "var(--color-red-bright)" : "#54d9ab" }}>
+                    <span className="ctx-meta-val" style={{ color: selection.data.remaining_capacity === 0 ? "var(--color-red-bright)" : "var(--color-holo)" }}>
                       {selection.data.remaining_capacity} open
                     </span>
                   </div>
@@ -168,7 +168,7 @@ export function ContextualIntelDrawer({
                   </div>
                 </div>
                 {selection.data.depth_meters_sim && (
-                  <div className="notice-banner" style={{ background: "rgba(43,154,214,0.12)", borderColor: "rgba(103,203,255,0.38)", color: "#8ee0ff" }}>
+                  <div className="notice-banner" style={{ background: "rgba(37,142,208,0.14)", borderColor: "rgba(110,196,247,0.42)", color: "#8ee0ff" }}>
                     <div>
                       <strong>Simulated surge depth:</strong> {selection.data.depth_meters_sim}. Not a scientific flood forecast.
                     </div>
