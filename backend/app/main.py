@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import SessionLocal, init_db
@@ -132,3 +134,24 @@ app.include_router(registrations.router)
 app.include_router(dispatch.router)
 app.include_router(scenarios.router)
 app.include_router(assistant.router)
+
+# Serve the production React build from the same origin in packaged deployments.
+# API routes above this block remain authoritative; missing frontend paths fall back to index.html.
+frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if frontend_dist.is_dir():
+    assets_dir = frontend_dist / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_frontend(full_path: str):
+        if full_path == "api" or full_path.startswith(("api/", "docs", "redoc", "openapi")):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+        if not full_path:
+            return FileResponse(frontend_dist / "index.html")
+        requested = (frontend_dist / full_path).resolve()
+        if frontend_dist.resolve() not in requested.parents:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+        if full_path and requested.is_file():
+            return FileResponse(requested)
+        return FileResponse(frontend_dist / "index.html")

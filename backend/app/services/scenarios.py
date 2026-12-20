@@ -22,6 +22,7 @@ from app.models import (
     RescueRequest,
     RescueUnit,
     ResourcePool,
+    RouteCache,
     Shelter,
     SystemActivity,
 )
@@ -633,6 +634,7 @@ def activate_scenario(db: Session, scenario_key: str, actor: str = "DEMO-CMD") -
         db.execute(delete(EmergencyAlert))
         db.execute(delete(DisasterIncident))
         db.execute(delete(EvacuationRoute))
+        db.execute(delete(RouteCache))
 
         incidents = _scenario_incidents(scenario_key)
         alerts = _scenario_alerts(scenario_key)

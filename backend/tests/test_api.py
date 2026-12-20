@@ -317,6 +317,7 @@ def test_routing_hazard_intersection_and_honest_fallback(client: TestClient):
     assert any("Continue detour" in s["instruction"] for s in rec["steps"])
 
     # 1b) If ALL candidate routes cross prohibited hazards -> NO_SAFE_ROUTE (never recommend unsafe!)
+    client.post("/api/scenarios/reset")
     with patch("app.services.routing._call_osrm", return_value=crossing_osrm):
         blocked = client.post(
             "/api/routes/plan",
@@ -339,6 +340,7 @@ def test_routing_hazard_intersection_and_honest_fallback(client: TestClient):
     # 2) Mock OSRM outage -> honest fallback, no fabricated road geometry
     import httpx
 
+    client.post("/api/scenarios/reset")
     with patch("app.services.routing._call_osrm", side_effect=httpx.ConnectError("offline")):
         down = client.post(
             "/api/routes/plan",
@@ -525,3 +527,43 @@ def test_smart_911_double_allocation_race_and_release(client: TestClient):
 
     # Reset back to baseline for clean state
     client.post("/api/scenarios/reset")
+
+
+def test_route_cache_reuses_a_live_plan_with_the_same_hazard_version(client: TestClient):
+    raw_route = {
+        "distance": 1200.0,
+        "duration": 180.0,
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[-122.3300, 47.6000], [-122.3290, 47.6010]],
+        },
+        "legs": [],
+    }
+
+    with patch("app.services.routing._call_osrm", return_value=[raw_route]) as osrm:
+        payload = {
+            "origin_lat": 47.6000,
+            "origin_lon": -122.3300,
+            "origin_label": "Cache Verification Origin",
+            "destination_shelter_id": "SHL-012",
+            "avoid_hazards": True,
+            "save_corridor": False,
+        }
+        first = client.post("/api/routes/plan", json=payload)
+        calls_after_first = osrm.call_count
+        second = client.post("/api/routes/plan", json=payload)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert osrm.call_count == calls_after_first
+    assert first.json()["status"] == second.json()["status"]
+
+
+def test_frontend_spa_is_served_from_fastapi_when_dist_exists(client: TestClient):
+    from app.main import frontend_dist
+
+    if not frontend_dist.is_dir():
+        return
+    response = client.get("/evacuation")
+    assert response.status_code == 200
+    assert "text/html" in response.headers.get("content-type", "")

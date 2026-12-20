@@ -15,6 +15,7 @@ HAVEN is a full-stack emergency intelligence, shelter coordination, and **3D geo
 - **Backend (`backend/`)**:
   - Python 3.12, FastAPI, Pydantic v2 (`extra="forbid"`), SQLAlchemy 2.x, SQLite (WAL mode, `foreign_keys=ON`, `CHECK` constraints, `BEGIN IMMEDIATE` atomic capacity locking), `httpx` (OSRM road router), and `shapely` (exact polygon-intersection geometry audits).
 - **Documentation**:
+  - [Detailed Project Documentation](docs/PROJECT_DOCUMENTATION.md)
   - [API Reference](docs/API.md)
   - [Security Architecture & Review](docs/SECURITY.md)
 
@@ -39,6 +40,30 @@ HAVEN is a full-stack emergency intelligence, shelter coordination, and **3D geo
 
 ## Local Setup & Run Instructions
 
+### Single-origin demo start
+
+From the repository root on Windows PowerShell:
+
+```powershell
+.\start.ps1
+```
+
+The script builds the React application and starts FastAPI on `http://127.0.0.1:8000`. FastAPI serves both the API and the built frontend, so production-style local access uses only one origin.
+
+With Docker:
+
+```bash
+docker build -t haven-command .
+docker run --rm -p 8000:8000 \
+  -e HAVEN_ENV=development \
+  -e HAVEN_OPERATOR_USER=commander \
+  -e HAVEN_OPERATOR_PASSWORD='change-me-demo-password' \
+  -e HAVEN_SESSION_SECRET='replace-with-at-least-32-random-characters' \
+  haven-command
+```
+
+For demo deployment, `render.yaml` provides a Docker service definition. Set `HAVEN_CORS_ORIGINS` to the final public HTTPS origin before production use.
+
 ### Prerequisites
 
 - Python **3.12+** (tested on Python 3.12.0)
@@ -59,6 +84,13 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 - In `HAVEN_ENV=development`, leaving `HAVEN_OPERATOR_PASSWORD` blank generates a random ephemeral passcode printed to backend stderr on startup.
 - In `HAVEN_ENV=production`, `HAVEN_SESSION_SECRET` (≥32 chars), `HAVEN_OPERATOR_PASSWORD` (≥12 chars), and explicit `HAVEN_CORS_ORIGINS` are mandatory (fail-closed).
+
+### Demo operator account
+
+- Development environment variable: `HAVEN_OPERATOR_USER=commander`
+- Development environment variable: `HAVEN_OPERATOR_PASSWORD=<your demo password>`
+- If `HAVEN_OPERATOR_PASSWORD` is left blank in development, HAVEN prints a generated one-time passcode to backend stderr.
+- Production and deployment environments must set a strong password explicitly. Never put a real production operator password in frontend code or repository files.
 
 ### 2. Frontend (React + Vite 8 + MapLibre GL JS v6)
 

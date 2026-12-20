@@ -35,6 +35,17 @@ class AppState(Base):
     )
 
 
+class RouteCache(Base):
+    """Short-lived route plan cache keyed by origin, destination, and hazard version."""
+
+    __tablename__ = "route_cache"
+
+    key: Mapped[str] = mapped_column(String(160), primary_key=True)
+    hazard_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    response_json: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class Shelter(Base):
     __tablename__ = "shelters"
     __table_args__ = (

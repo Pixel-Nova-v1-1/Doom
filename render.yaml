@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: haven-command
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: HAVEN_ENV
+        value: production
+      - key: HAVEN_DB_PATH
+        value: /tmp/haven.db
+      - key: HAVEN_OPERATOR_USER
+        value: commander
+      - key: HAVEN_OPERATOR_PASSWORD
+        generateValue: true
+      - key: HAVEN_SESSION_SECRET
+        generateValue: true
+      - key: HAVEN_CORS_ORIGINS
+        value: https://haven-command.onrender.com

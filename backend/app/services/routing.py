@@ -16,20 +16,22 @@ Workflow:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 from shapely import transform as shapely_transform_coords
 from shapely.geometry import LineString, shape
 from shapely.ops import unary_union
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import DisasterIncident, EvacuationRoute, Shelter, SystemActivity
+from app.models import DisasterIncident, EvacuationRoute, RouteCache, Shelter, SystemActivity
 from app.schemas import HazardIntersection, PlannedRouteOption, RoutePlanResponse
 from app.services.scenarios import get_active_scenario
 
@@ -254,6 +256,109 @@ def _compute_avoidance_waypoints(
     ]
 
 
+def _hazard_version(incidents: list[DisasterIncident]) -> str:
+    """Build a deterministic cache invalidation key from active hazard state."""
+    parts = [
+        f"{inc.id}:{inc.status}:{inc.polygon_geojson}:{inc.buffer_meters}:{inc.updated_at.isoformat()}"
+        for inc in sorted(incidents, key=lambda row: row.id)
+        if inc.status in {"ACTIVE", "MONITORING"} and inc.block_routing
+    ]
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def _route_cache_key(
+    origin_lat: float,
+    origin_lon: float,
+    destination_shelter_id: str,
+    hazard_version: str,
+) -> str:
+    return (
+        f"{origin_lat:.5f},{origin_lon:.5f}:"
+        f"{destination_shelter_id}:{hazard_version}"
+    )
+
+
+def _read_route_cache(
+    db: Session,
+    key: str,
+    hazard_version: str,
+) -> RoutePlanResponse | None:
+    row = db.scalar(select(RouteCache).where(RouteCache.key == key))
+    if row is None or row.hazard_version != hazard_version:
+        return None
+    expires_at = row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at <= datetime.now(UTC):
+        db.delete(row)
+        db.commit()
+        return None
+    try:
+        return RoutePlanResponse.model_validate_json(row.response_json)
+    except (ValueError, TypeError):
+        return None
+
+
+def _write_route_cache(
+    db: Session,
+    key: str,
+    hazard_version: str,
+    response: RoutePlanResponse,
+) -> None:
+    expires_at = datetime.now(UTC) + timedelta(minutes=20)
+    row = db.get(RouteCache, key)
+    payload = response.model_dump_json()
+    if row is None:
+        db.add(
+            RouteCache(
+                key=key,
+                hazard_version=hazard_version,
+                response_json=payload,
+                expires_at=expires_at,
+            )
+        )
+    else:
+        row.hazard_version = hazard_version
+        row.response_json = payload
+        row.expires_at = expires_at
+    db.commit()
+
+
+def _demo_unavailable_fallback(
+    *,
+    scenario: str,
+    origin_label: str,
+    origin_lat: float,
+    origin_lon: float,
+    shelter: Shelter,
+    straight_km: float,
+    disclaimer: str,
+) -> RoutePlanResponse:
+    """Precomputed demo fallback; it is explicitly not a drivable route."""
+    return RoutePlanResponse(
+        status="UNAVAILABLE",
+        active_scenario=scenario,
+        routing_provider="OSRM",
+        fallback_mode=True,
+        disclaimer=disclaimer,
+        origin_label=origin_label,
+        origin_lat=origin_lat,
+        origin_lon=origin_lon,
+        destination_shelter_id=shelter.id,
+        destination_label=shelter.name,
+        destination_lat=shelter.latitude,
+        destination_lon=shelter.longitude,
+        straight_line_reference_km=straight_km,
+        recommended_route_id=None,
+        routes=[],
+        rejected_routes=[],
+        unavailable_reason=(
+            "Precomputed demo fallback is active because OSRM is unavailable. "
+            f"The reference straight-line distance is {straight_km} km, NOT a drivable road route."
+        ),
+    )
+
+
 def plan_evacuation_route(
     db: Session,
     *,
@@ -274,35 +379,31 @@ def plan_evacuation_route(
         "real-world road safety."
     )
     straight_km = haversine_km(origin_lat, origin_lon, shelter.latitude, shelter.longitude)
+    hazard_version = _hazard_version(incidents)
+    cache_key = _route_cache_key(
+        origin_lat,
+        origin_lon,
+        shelter.id,
+        hazard_version,
+    )
+    cached = _read_route_cache(db, cache_key, hazard_version)
+    if cached is not None:
+        return cached
 
     try:
         primary_raw_list = _call_osrm(
             [(origin_lon, origin_lat), (shelter.longitude, shelter.latitude)],
             alternatives=True,
         )
-    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-        return RoutePlanResponse(
-            status="UNAVAILABLE",
-            active_scenario=scenario,
-            routing_provider="OSRM",
-            fallback_mode=True,
-            disclaimer=disclaimer,
+    except (httpx.HTTPError, RuntimeError, ValueError):
+        return _demo_unavailable_fallback(
+            scenario=scenario,
             origin_label=origin_label,
             origin_lat=origin_lat,
             origin_lon=origin_lon,
-            destination_shelter_id=shelter.id,
-            destination_label=shelter.name,
-            destination_lat=shelter.latitude,
-            destination_lon=shelter.longitude,
-            straight_line_reference_km=straight_km,
-            recommended_route_id=None,
-            routes=[],
-            rejected_routes=[],
-            unavailable_reason=(
-                "External road-routing service (OSRM) could not be reached. "
-                f"Reference straight-line distance is {straight_km} km, NOT a drivable road route. "
-                f"({type(exc).__name__})"
-            ),
+            shelter=shelter,
+            straight_km=straight_km,
+            disclaimer=disclaimer,
         )
 
     candidates: list[PlannedRouteOption] = []
@@ -428,7 +529,7 @@ def plan_evacuation_route(
         )
         db.commit()
 
-    return RoutePlanResponse(
+    response = RoutePlanResponse(
         status=overall_status,  # type: ignore[arg-type]
         active_scenario=scenario,
         routing_provider="OSRM",
@@ -447,3 +548,5 @@ def plan_evacuation_route(
         rejected_routes=rejected_routes,
         no_safe_route_reason=no_safe_reason,
     )
+    _write_route_cache(db, cache_key, hazard_version, response)
+    return response
