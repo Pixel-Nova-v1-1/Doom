@@ -261,7 +261,13 @@ HAVEN can propose and issue evacuation plans for seven seeded simulated populati
 
 Every placed wave reserves seats using the existing `BEGIN IMMEDIATE` shelter capacity service. The reservation is stored as a `PENDING` registration until ETA plus a 15-minute grace period. Expired or unissued reservations release their seats. A plan issue is operator-protected and creates a simulated evacuation alert or field-team assignment for unreachable communications zones.
 
-### 6.7 Advisory console
+### 6.7 Deterministic simulation adaptation
+
+The simulation clock stores tick, threat level, and auto-tick state in SQLite. Advancing a tick deterministically grows simulated hazard polygons, applies threat-level effects, expires pending reservations, and checks whether shelter fullness or hazard/route intersections require re-planning.
+
+When re-planning triggers, not-yet-departed waves are cancelled and their seats released. Existing plans are marked `SUPERSEDED`, replacement plans are proposed, and the reason is appended to the activity ledger. `/api/stream` and `/api/sim/stream` provide Server-Sent Events snapshots for live UI polling or stream consumers.
+
+### 6.8 Advisory console
 
 The assistant accepts a free-text query and searches for known topics, live shelters, incidents, and alerts. It labels every response:
 

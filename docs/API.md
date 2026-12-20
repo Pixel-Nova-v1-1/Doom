@@ -104,6 +104,17 @@ Plans use `PENDING` displaced registrations for reservation. Unchecked PENDING r
 + 0.10 * needs_match
 ```
 
+## Deterministic Simulation Clock
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/sim` | Public | Returns simulation tick, threat level, auto-tick state, active scenario, and update time. |
+| `POST` | `/api/sim/step` | Public | Advances one deterministic tick, grows simulated hazards, applies threat effects, expires reservations, and checks re-planning triggers. |
+| `POST` | `/api/sim/threat` | Public | Sets threat level `1..5`. |
+| `POST` | `/api/sim/auto` | Public | Enables or disables the auto-tick state flag. |
+| `POST` | `/api/sim/reset` | Public | Resets simulation tick and threat state. |
+| `GET` | `/api/sim/stream` or `/api/stream` | Public | Server-sent state snapshots every three seconds. |
+
 ## Advisory Console (Assistant)
 
 | Method | Path | Auth | Description |

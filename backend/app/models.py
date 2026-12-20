@@ -35,6 +35,20 @@ class AppState(Base):
     )
 
 
+class SimState(Base):
+    """Persistent simulation clock and threat state for Operation Doomfall."""
+
+    __tablename__ = "sim_state"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True, default="SIMULATION")
+    tick: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    threat_level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    auto_tick: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
 class RouteCache(Base):
     """Short-lived route plan cache keyed by origin, destination, and hazard version."""
 

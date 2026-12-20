@@ -637,3 +637,61 @@ def test_evacuation_plan_never_oversells_reservations(client: TestClient):
         shelter = client.get(f"/api/shelters/{shelter_id}").json()
         assert additional <= shelter["total_capacity"]
         assert shelter["occupied_capacity"] <= shelter["total_capacity"]
+
+
+def test_simulation_tick_is_deterministic_and_threat_changes(client: TestClient):
+    reset = client.post("/api/sim/reset")
+    assert reset.status_code == 200
+    assert reset.json()["tick"] == 0
+    assert reset.json()["threat_level"] == 1
+
+    threat = client.post("/api/sim/threat", json={"threat_level": 4})
+    assert threat.status_code == 200
+    assert threat.json()["threat_level"] == 4
+
+    first = client.post("/api/sim/step")
+    assert first.status_code == 200
+    assert first.json()["tick"] == 1
+
+    client.post("/api/sim/reset")
+    first_repeat = client.post("/api/sim/step")
+    assert first_repeat.status_code == 200
+    assert first_repeat.json()["tick"] == 1
+
+    auto = client.post("/api/sim/auto", json={"enabled": True})
+    assert auto.status_code == 200
+    assert auto.json()["auto_tick"] is True
+
+
+def test_shelter_full_trigger_supersedes_and_replans(client: TestClient):
+    client.post("/api/sim/reset")
+    raw_route = {
+        "distance": 4500.0,
+        "duration": 780.0,
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[-122.3408, 47.6092], [-122.3509, 47.6215]],
+        },
+        "legs": [],
+    }
+    with patch("app.services.routing._call_osrm", return_value=[raw_route]):
+        proposed = client.post("/api/plans/EVZ-01/propose")
+    assert proposed.status_code == 200
+    old_plan_id = proposed.json()["id"]
+
+    _login(client)
+    target = proposed.json()["waves"][0]["shelter_id"] if proposed.json()["waves"] else "SHL-001"
+    shelter = client.get(f"/api/shelters/{target}").json()
+    fill = client.patch(
+        f"/api/shelters/{target}",
+        json={"occupied_capacity": shelter["total_capacity"], "status": "FULL"},
+    )
+    assert fill.status_code == 200
+
+    stepped = client.post("/api/sim/step")
+    assert stepped.status_code == 200
+
+    plans = client.get("/api/plans").json()
+    old_plan = next((plan for plan in plans if plan["id"] == old_plan_id), None)
+    assert old_plan is not None
+    assert old_plan["status"] == "SUPERSEDED"

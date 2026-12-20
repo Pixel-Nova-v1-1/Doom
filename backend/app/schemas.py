@@ -363,6 +363,22 @@ class ScenarioActivateResponse(BaseModel):
     affected_population_total: int
 
 
+class SimStateOut(BaseModel):
+    tick: int
+    threat_level: int
+    auto_tick: bool
+    active_scenario: str
+    updated_at: datetime
+
+
+class SimThreatRequest(StrictBase):
+    threat_level: int = Field(ge=1, le=5)
+
+
+class SimAutoRequest(StrictBase):
+    enabled: bool
+
+
 # ---- Smart 911 & Rescue Dispatch ----
 
 class RescueUnitOut(BaseModel):

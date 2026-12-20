@@ -14,6 +14,7 @@ from app.models import (
     PopulationOverlay,
     SafeZone,
     Shelter,
+    SimState,
     SystemActivity,
 )
 from app.services.scenarios import (
@@ -221,3 +222,6 @@ def seed_database(db: Session) -> None:
         seed_dispatch_inventory(db)
 
     seed_evacuation_zones(db)
+    if db.get(SimState, "SIMULATION") is None:
+        db.add(SimState(id="SIMULATION", tick=0, threat_level=1, auto_tick=0))
+        db.commit()

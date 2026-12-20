@@ -26,6 +26,7 @@ from app.routers import (
     routes,
     scenarios,
     shelters,
+    simulation,
     zones,
 )
 from app.seed import seed_database
@@ -138,6 +139,8 @@ app.include_router(scenarios.router)
 app.include_router(assistant.router)
 app.include_router(zones.router)
 app.include_router(plans.router)
+app.include_router(simulation.router)
+app.include_router(simulation.stream_router)
 
 # Serve the production React build from the same origin in packaged deployments.
 # API routes above this block remain authoritative; missing frontend paths fall back to index.html.
